@@ -1,6 +1,6 @@
 # STARLINK MASTERS website
 
-A responsive static business website for STARLINK MASTERS (MJONIS SERVICE PROVIDES).
+A responsive static business website for STARLINK MASTERS (MJONIS SERVICE PROVIDERS).
 
 ## Files
 - `index.html` — page content

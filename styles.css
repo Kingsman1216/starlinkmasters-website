@@ -55,7 +55,26 @@ a:hover{text-decoration:underline}
 .contact-section p{color:var(--muted)}
 .contact-details p{margin:0 0 12px}
 .contact-details .btn{margin-top:12px}
-.site-footer{padding:24px max(5vw,22px);display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+.site-footer,.footer{padding:24px max(5vw,22px);display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+.footer p{margin:0}
+.page-hero{padding:68px max(7vw,24px);background:linear-gradient(120deg,#f5f9ff,#eaf3ff)}
+.page-hero h1{max-width:850px;font-size:clamp(36px,5vw,58px);line-height:1.08;letter-spacing:-.045em;color:var(--navy);margin:0 0 14px}
+.page-hero>p:not(.eyebrow){max-width:720px;color:#50627a;font-size:18px;margin-bottom:25px}
+.content-columns{display:grid;grid-template-columns:1fr .65fr;gap:42px;align-items:start}
+.content-columns article h2,.notice-panel h2{font-size:clamp(25px,3vw,36px);line-height:1.15;color:var(--navy);margin:0 0 14px}
+.content-columns article p,.side-card p,.notice-panel p{color:var(--muted)}
+.side-card,.notice-panel{padding:24px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 8px 25px rgba(8,43,89,.06)}
+.side-card h3{margin:0 0 8px;color:var(--navy)}
+.cta-band{margin:0 max(5vw,18px);padding:40px max(4vw,22px);border-radius:24px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:30px}
+.cta-band h2{font-size:clamp(29px,4vw,42px);letter-spacing:-.04em;line-height:1.15;color:#fff;margin:0 0 12px}
+.cta-band p:not(.eyebrow){max-width:700px;color:#c8d8eb}
+.cta-band .eyebrow{color:#9bcaff}
+.contact-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:28px}
+.contact-card{min-width:0;padding:24px;border:1px solid var(--line);border-radius:16px;background:#fff;display:flex;flex-direction:column;gap:8px;color:var(--navy);overflow-wrap:anywhere}
+.contact-card small{font-size:11px;font-weight:800;letter-spacing:.13em;color:var(--muted)}
+.contact-card strong{font-size:16px}
+.contact-icon{font-size:24px;color:var(--blue)}
+.notice-panel h2{font-size:clamp(24px,3vw,32px)}
 .academy-hero{padding:75px 24px;text-align:center;background:linear-gradient(135deg,#082b59,#1266c5);color:#fff}
 .academy-hero .eyebrow{color:#b9d9ff}
 .academy-hero h1{color:#fff;font-size:clamp(36px,5.5vw,62px)}
@@ -82,7 +101,8 @@ a:hover{text-decoration:underline}
 .submit-btn{width:100%}
 .form-feedback{font-size:13px;color:var(--blue);font-weight:650}
 @media(max-width:900px){.service-grid{grid-template-columns:repeat(2,1fr)}.course-grid{grid-template-columns:repeat(2,1fr)}.hero{gap:30px}.payment-section{grid-template-columns:1fr 1fr}}
-@media(max-width:650px){.site-header{padding:12px 18px}.menu-toggle{display:block}.main-nav,.nav{display:none;position:absolute;top:100%;left:0;right:0;background:#fff;padding:18px 22px;border-bottom:1px solid var(--line);flex-direction:column;align-items:flex-start;gap:16px}.main-nav.open,.nav.open{display:flex}.hero{grid-template-columns:1fr;padding:55px 22px}.hero-panel{min-height:230px}.section{padding:55px 22px}.service-grid,.course-grid{grid-template-columns:1fr}.academy-strip,.contact-section,.payment-section{margin:0;padding:45px 22px;display:grid;grid-template-columns:1fr}.academy-strip{margin:0 12px}.form-grid{grid-template-columns:1fr}.full-width{grid-column:auto}.enrol-form{padding:20px}.site-footer{padding:20px 22px}}
+@media(max-width:900px){.content-columns{grid-template-columns:1fr 1fr}.contact-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.site-header{padding:12px 18px}.menu-toggle{display:block}.main-nav,.nav{display:none;position:absolute;top:100%;left:0;right:0;background:#fff;padding:18px 22px;border-bottom:1px solid var(--line);flex-direction:column;align-items:flex-start;gap:16px}.main-nav.open,.nav.open{display:flex}.hero{grid-template-columns:1fr;padding:55px 22px}.hero-panel{min-height:230px}.section{padding:55px 22px}.service-grid,.course-grid{grid-template-columns:1fr}.academy-strip,.contact-section,.payment-section{margin:0;padding:45px 22px;display:grid;grid-template-columns:1fr}.academy-strip{margin:0 12px}.content-columns,.cta-band,.contact-grid{grid-template-columns:1fr}.content-columns{gap:25px}.page-hero{padding:48px 22px}.cta-band{margin:0 12px;padding:38px 22px;display:grid}.form-grid{grid-template-columns:1fr}.full-width{grid-column:auto}.enrol-form{padding:20px}.site-footer,.footer{padding:20px 22px}}
 
 
 /* Real business photography */
