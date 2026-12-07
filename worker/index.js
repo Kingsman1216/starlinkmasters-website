@@ -1,0 +1,246 @@
+const ALLOWED_ORIGINS = new Set([
+  "https://starlinkmasters.co.ke",
+  "https://www.starlinkmasters.co.ke"
+]);
+
+function json(data, status = 200, origin = "") {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "https://starlinkmasters.co.ke",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type"
+    }
+  });
+}
+
+function normalizePhone(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (/^0[17]\d{8}$/.test(digits)) return "254" + digits.slice(1);
+  if (/^[17]\d{8}$/.test(digits)) return "254" + digits;
+  if (/^254[17]\d{8}$/.test(digits)) return digits;
+  return null;
+}
+
+function darajaTimestamp() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date());
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+  return p.year + p.month + p.day + p.hour + p.minute + p.second;
+}
+
+async function getAccessToken(env) {
+  const key = env.MPESA_CONSUMER_KEY;
+  const secret = env.MPESA_CONSUMER_SECRET;
+  if (!key || !secret) throw new Error("Missing Daraja Consumer Key or Consumer Secret Worker secret.");
+  const credentials = btoa(key + ":" + secret);
+  const response = await fetch("https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials", {
+    method: "GET",
+    headers: { Authorization: "Basic " + credentials }
+  });
+  const raw = await response.text();
+  let data;
+  try { data = JSON.parse(raw); } catch { data = null; }
+  if (!response.ok || !data?.access_token) {
+    throw new Error("Daraja OAuth failed (HTTP " + response.status + "). " + (data?.errorMessage || raw.slice(0, 300) || "Empty response"));
+  }
+  return data.access_token;
+}
+
+function metadataMap(callback) {
+  const items = callback?.Body?.stkCallback?.CallbackMetadata?.Item || [];
+  return Object.fromEntries(items.map(item => [item.Name, item.Value]));
+}
+
+async function queryStkStatus(env, checkoutRequestId) {
+  const token = await getAccessToken(env);
+  const shortcode = env.MPESA_SHORTCODE || "174379";
+  const timestamp = darajaTimestamp();
+  const password = btoa(shortcode + env.MPESA_PASSKEY + timestamp);
+  const response = await fetch("https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      BusinessShortCode: shortcode,
+      Password: password,
+      Timestamp: timestamp,
+      CheckoutRequestID: checkoutRequestId
+    })
+  });
+  const raw = await response.text();
+  let data;
+  try { data = JSON.parse(raw); } catch { data = null; }
+  return { httpStatus: response.status, data, raw: data ? undefined : raw.slice(0, 500) };
+}
+
+async function handleStkPush(request, env, origin) {
+  if (!env.DB) return json({ error: "Payment database is not configured. Add the D1 binding named DB before enabling checkout." }, 503, origin);
+  let input;
+  try { input = await request.json(); } catch { return json({ error: "Request body must be valid JSON." }, 400, origin); }
+
+  const phone = normalizePhone(input.phone);
+  const amount = Number(input.amount);
+  if (!phone) return json({ error: "Enter a valid Kenyan mobile number." }, 400, origin);
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 150000) return json({ error: "Amount must be a whole KSh value between 1 and 150,000." }, 400, origin);
+
+  const shortcode = env.MPESA_SHORTCODE || "174379";
+  const passkey = env.MPESA_PASSKEY;
+  if (!passkey) return json({ error: "Missing MPESA_PASSKEY Worker secret." }, 500, origin);
+
+  const orderId = crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO payment_orders (order_id, phone, amount, status, created_at, updated_at) VALUES (?, ?, ?, 'initiated', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+  ).bind(orderId, phone, amount).run();
+
+  try {
+    const token = await getAccessToken(env);
+    const timestamp = darajaTimestamp();
+    const password = btoa(shortcode + passkey + timestamp);
+    const stkResponse = await fetch("https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        BusinessShortCode: shortcode,
+        Password: password,
+        Timestamp: timestamp,
+        TransactionType: "CustomerPayBillOnline",
+        Amount: amount,
+        PartyA: phone,
+        PartyB: shortcode,
+        PhoneNumber: phone,
+        CallBackURL: "https://starlink-masters-api.oderajo.workers.dev/api/mpesa/callback",
+        AccountReference: ("SM-" + orderId.slice(0, 10)).slice(0, 12),
+        TransactionDesc: "STARLINK MASTERS order"
+      })
+    });
+    const raw = await stkResponse.text();
+    let result;
+    try { result = JSON.parse(raw); } catch { result = null; }
+    if (!stkResponse.ok || !result?.CheckoutRequestID) {
+      await env.DB.prepare(
+        "UPDATE payment_orders SET status = 'request_failed', result_desc = ?, updated_at = CURRENT_TIMESTAMP WHERE order_id = ?"
+      ).bind(result?.errorMessage || raw.slice(0, 500) || ("STK HTTP " + stkResponse.status), orderId).run();
+      return json({ success: false, orderId, error: result?.errorMessage || "Safaricom did not accept the STK request.", details: result || raw }, stkResponse.status || 502, origin);
+    }
+
+    await env.DB.prepare(
+      "UPDATE payment_orders SET status = 'pending', merchant_request_id = ?, checkout_request_id = ?, response_json = ?, updated_at = CURRENT_TIMESTAMP WHERE order_id = ?"
+    ).bind(result.MerchantRequestID || null, result.CheckoutRequestID, JSON.stringify(result), orderId).run();
+
+    return json({
+      success: true,
+      message: "STK Push request sent. Check your phone.",
+      orderId,
+      checkoutRequestId: result.CheckoutRequestID,
+      merchantRequestId: result.MerchantRequestID
+    }, 200, origin);
+  } catch (error) {
+    await env.DB.prepare(
+      "UPDATE payment_orders SET status = 'request_failed', result_desc = ?, updated_at = CURRENT_TIMESTAMP WHERE order_id = ?"
+    ).bind(String(error.message || error).slice(0, 500), orderId).run();
+    return json({ success: false, orderId, error: error.message || "Unable to send STK Push." }, 502, origin);
+  }
+}
+
+async function handleCallback(request, env) {
+  if (!env.DB) return json({ ResultCode: 1, ResultDesc: "Payment database is not configured." }, 503);
+  let payload;
+  try { payload = await request.json(); } catch {
+    return json({ ResultCode: 1, ResultDesc: "Invalid callback JSON." }, 400);
+  }
+
+  const stk = payload?.Body?.stkCallback;
+  const checkoutId = stk?.CheckoutRequestID;
+  if (!checkoutId) return json({ ResultCode: 1, ResultDesc: "Missing CheckoutRequestID." }, 400);
+
+  const resultCode = Number(stk.ResultCode);
+  const resultDesc = String(stk.ResultDesc || "");
+  const meta = metadataMap(payload);
+  const order = await env.DB.prepare(
+    "SELECT order_id, phone, amount FROM payment_orders WHERE checkout_request_id = ?"
+  ).bind(checkoutId).first();
+
+  if (!order) {
+    await env.DB.prepare(
+      "INSERT INTO payment_callback_events (checkout_request_id, result_code, payload_json, received_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)"
+    ).bind(checkoutId, Number.isFinite(resultCode) ? resultCode : -1, JSON.stringify(payload)).run();
+    return json({ ResultCode: 0, ResultDesc: "Callback received for reconciliation." });
+  }
+
+  let status = "failed";
+  let receipt = meta.MpesaReceiptNumber || null;
+  let paidAmount = meta.Amount == null ? null : Number(meta.Amount);
+  let paidPhone = meta.PhoneNumber == null ? null : normalizePhone(meta.PhoneNumber);
+  let queryResult = null;
+
+  if (resultCode === 0) {
+    try {
+      queryResult = await queryStkStatus(env, checkoutId);
+    } catch (error) {
+      queryResult = { error: String(error.message || error) };
+    }
+    const queryCode = Number(queryResult?.data?.ResultCode);
+    const queryConfirmed = queryResult?.httpStatus === 200 && queryCode === 0;
+    const matchesAmount = paidAmount !== null && paidAmount === Number(order.amount);
+    const matchesPhone = paidPhone !== null && paidPhone === order.phone;
+    status = queryConfirmed && matchesAmount && matchesPhone && receipt ? "paid" : "review";
+  }
+
+  await env.DB.prepare(
+    "UPDATE payment_orders SET status = ?, result_code = ?, result_desc = ?, mpesa_receipt = ?, paid_amount = ?, paid_phone = ?, callback_json = ?, stk_query_json = ?, updated_at = CURRENT_TIMESTAMP WHERE checkout_request_id = ?"
+  ).bind(status, Number.isFinite(resultCode) ? resultCode : -1, resultDesc, receipt, paidAmount, paidPhone, JSON.stringify(payload), queryResult ? JSON.stringify(queryResult) : null, checkoutId).run();
+
+  return json({ ResultCode: 0, ResultDesc: "Callback accepted." });
+}
+
+async function handleOrderStatus(request, env, origin) {
+  if (!env.DB) return json({ error: "Payment database is not configured." }, 503, origin);
+  const url = new URL(request.url);
+  const orderId = url.searchParams.get("orderId");
+  const phone = normalizePhone(url.searchParams.get("phone"));
+  if (!orderId || !phone) return json({ error: "Provide orderId and the phone number used for checkout." }, 400, origin);
+
+  const order = await env.DB.prepare(
+    "SELECT order_id, phone, amount, status, mpesa_receipt, result_desc, created_at, updated_at FROM payment_orders WHERE order_id = ? AND phone = ?"
+  ).bind(orderId, phone).first();
+  if (!order) return json({ error: "Order not found." }, 404, origin);
+  return json({ order }, 200, origin);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("Origin") || "";
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "https://starlinkmasters.co.ke",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Max-Age": "86400"
+        }
+      });
+    }
+
+    if (url.pathname === "/health" && request.method === "GET") {
+      return json({ status: "STARLINK MASTERS API running" }, 200, origin);
+    }
+    if (url.pathname === "/api/stk-push" && request.method === "POST") {
+      return handleStkPush(request, env, origin);
+    }
+    if (url.pathname === "/api/mpesa/callback" && request.method === "POST") {
+      return handleCallback(request, env);
+    }
+    if (url.pathname === "/api/order-status" && request.method === "GET") {
+      return handleOrderStatus(request, env, origin);
+    }
+    return json({ error: "Not found." }, 404, origin);
+  }
+};
