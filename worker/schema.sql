@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS payment_orders (
   result_desc TEXT,
   response_json TEXT,
   callback_json TEXT,
+  stk_query_json TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
