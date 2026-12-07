@@ -217,7 +217,7 @@ async function handleOrderStatus(request, env, origin) {
   if (!orderId || !phone) return json({ error: "Provide orderId and the phone number used for checkout." }, 400, origin);
 
   const order = await env.DB.prepare(
-    "SELECT order_id, phone, amount, status, mpesa_receipt, result_desc, created_at, updated_at FROM payment_orders WHERE order_id = ? AND phone = ?"
+    "SELECT order_id, phone, amount, course_name, status, mpesa_receipt, result_desc, created_at, updated_at FROM payment_orders WHERE order_id = ? AND phone = ?"
   ).bind(orderId, phone).first();
   if (!order) return json({ error: "Order not found." }, 404, origin);
   const enrollment = await env.DB.prepare("SELECT status, content_status, created_at FROM course_enrollments WHERE order_id = ?").bind(orderId).first();
