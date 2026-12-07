@@ -1,3 +1,4 @@
+const ALLOWED_COURSES = new Set(["AI & Web Development", "Computer Literacy", "Excel for Work & Business", "Data Analysis Foundations"]);
 const ALLOWED_ORIGINS = new Set([
   "https://starlinkmasters.co.ke",
   "https://www.starlinkmasters.co.ke"
@@ -35,12 +36,14 @@ function darajaTimestamp() {
   return p.year + p.month + p.day + p.hour + p.minute + p.second;
 }
 
+function darajaBase(env) { return env.MPESA_ENVIRONMENT === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke"; }
+
 async function getAccessToken(env) {
   const key = env.MPESA_CONSUMER_KEY;
   const secret = env.MPESA_CONSUMER_SECRET;
   if (!key || !secret) throw new Error("Missing Daraja Consumer Key or Consumer Secret Worker secret.");
   const credentials = btoa(key + ":" + secret);
-  const response = await fetch("https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials", {
+  const response = await fetch(darajaBase(env) + "/oauth/v1/generate?grant_type=client_credentials", {
     method: "GET",
     headers: { Authorization: "Basic " + credentials }
   });
@@ -63,7 +66,7 @@ async function queryStkStatus(env, checkoutRequestId) {
   const shortcode = env.MPESA_SHORTCODE || "174379";
   const timestamp = darajaTimestamp();
   const password = btoa(shortcode + env.MPESA_PASSKEY + timestamp);
-  const response = await fetch("https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query", {
+  const response = await fetch(darajaBase(env) + "/mpesa/stkpushquery/v1/query", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -86,7 +89,9 @@ async function handleStkPush(request, env, origin) {
 
   const phone = normalizePhone(input.phone);
   const amount = Number(input.amount);
+  const courseName = String(input.course || "").trim();
   if (!phone) return json({ error: "Enter a valid Kenyan mobile number." }, 400, origin);
+  if (!ALLOWED_COURSES.has(courseName)) return json({ error: "Select a valid STARLINK MASTERS course." }, 400, origin);
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 150000) return json({ error: "Amount must be a whole KSh value between 1 and 150,000." }, 400, origin);
 
   const shortcode = env.MPESA_SHORTCODE || "174379";
@@ -95,14 +100,14 @@ async function handleStkPush(request, env, origin) {
 
   const orderId = crypto.randomUUID();
   await env.DB.prepare(
-    "INSERT INTO payment_orders (order_id, phone, amount, status, created_at, updated_at) VALUES (?, ?, ?, 'initiated', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
-  ).bind(orderId, phone, amount).run();
+    "INSERT INTO payment_orders (order_id, phone, amount, course_name, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'initiated', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+  ).bind(orderId, phone, amount, courseName).run();
 
   try {
     const token = await getAccessToken(env);
     const timestamp = darajaTimestamp();
     const password = btoa(shortcode + passkey + timestamp);
-    const stkResponse = await fetch("https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest", {
+    const stkResponse = await fetch(darajaBase(env) + "/mpesa/stkpush/v1/processrequest", {
       method: "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -163,7 +168,7 @@ async function handleCallback(request, env) {
   const resultDesc = String(stk.ResultDesc || "");
   const meta = metadataMap(payload);
   const order = await env.DB.prepare(
-    "SELECT order_id, phone, amount FROM payment_orders WHERE checkout_request_id = ?"
+    "SELECT order_id, phone, amount, course_name FROM payment_orders WHERE checkout_request_id = ?"
   ).bind(checkoutId).first();
 
   if (!order) {
@@ -196,6 +201,11 @@ async function handleCallback(request, env) {
     "UPDATE payment_orders SET status = ?, result_code = ?, result_desc = ?, mpesa_receipt = ?, paid_amount = ?, paid_phone = ?, callback_json = ?, stk_query_json = ?, updated_at = CURRENT_TIMESTAMP WHERE checkout_request_id = ?"
   ).bind(status, Number.isFinite(resultCode) ? resultCode : -1, resultDesc, receipt, paidAmount, paidPhone, JSON.stringify(payload), queryResult ? JSON.stringify(queryResult) : null, checkoutId).run();
 
+  if (status === "paid" && env.PAYMENT_MODE === "production" && env.MPESA_ENVIRONMENT === "production" && order.course_name) {
+    await env.DB.prepare("INSERT OR IGNORE INTO course_enrollments (enrollment_id, order_id, learner_phone, course_name, status, content_status, created_at) VALUES (?, ?, ?, ?, 'active', 'pending_materials', CURRENT_TIMESTAMP)")
+      .bind(crypto.randomUUID(), order.order_id, order.phone, order.course_name).run();
+  }
+
   return json({ ResultCode: 0, ResultDesc: "Callback accepted." });
 }
 
@@ -210,7 +220,8 @@ async function handleOrderStatus(request, env, origin) {
     "SELECT order_id, phone, amount, status, mpesa_receipt, result_desc, created_at, updated_at FROM payment_orders WHERE order_id = ? AND phone = ?"
   ).bind(orderId, phone).first();
   if (!order) return json({ error: "Order not found." }, 404, origin);
-  return json({ order }, 200, origin);
+  const enrollment = await env.DB.prepare("SELECT status, content_status, created_at FROM course_enrollments WHERE order_id = ?").bind(orderId).first();
+  return json({ order, enrollment: enrollment || null }, 200, origin);
 }
 
 export default {
