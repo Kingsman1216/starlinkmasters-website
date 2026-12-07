@@ -25,7 +25,7 @@ This Worker source is a D1-backed Sandbox implementation. It is intentionally se
 
 ## Callback behaviour
 
-A callback is only marked `paid` when all of these are present and match the pending order: ResultCode is 0, the callback amount equals the order amount, the callback phone matches the order phone, and an M-Pesa receipt number is present. Other success-shaped callbacks are marked `review`, not paid. Non-zero ResultCode callbacks are marked `failed`.
+A callback is only marked `paid` when the callback reports ResultCode 0, a Daraja STK Query request also confirms ResultCode 0, the callback amount equals the pending order amount, the callback phone matches the order phone, and an M-Pesa receipt number is present. Other success-shaped callbacks are marked `review`, not paid. Non-zero callback ResultCode values are marked `failed`. The STK Query response is retained in the order record for audit.
 
 Unmatched callbacks are stored in `payment_callback_events` for reconciliation. Callback processing is idempotent at the order level because it updates by the unique CheckoutRequestID.
 
