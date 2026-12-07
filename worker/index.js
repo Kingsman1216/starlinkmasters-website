@@ -58,6 +58,27 @@ function metadataMap(callback) {
   return Object.fromEntries(items.map(item => [item.Name, item.Value]));
 }
 
+async function queryStkStatus(env, checkoutRequestId) {
+  const token = await getAccessToken(env);
+  const shortcode = env.MPESA_SHORTCODE || "174379";
+  const timestamp = darajaTimestamp();
+  const password = btoa(shortcode + env.MPESA_PASSKEY + timestamp);
+  const response = await fetch("https://sandbox.safaricom.co.ke/mpesa/stkpushquery/v1/query", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      BusinessShortCode: shortcode,
+      Password: password,
+      Timestamp: timestamp,
+      CheckoutRequestID: checkoutRequestId
+    })
+  });
+  const raw = await response.text();
+  let data;
+  try { data = JSON.parse(raw); } catch { data = null; }
+  return { httpStatus: response.status, data, raw: data ? undefined : raw.slice(0, 500) };
+}
+
 async function handleStkPush(request, env, origin) {
   if (!env.DB) return json({ error: "Payment database is not configured. Add the D1 binding named DB before enabling checkout." }, 503, origin);
   let input;
@@ -156,16 +177,24 @@ async function handleCallback(request, env) {
   let receipt = meta.MpesaReceiptNumber || null;
   let paidAmount = meta.Amount == null ? null : Number(meta.Amount);
   let paidPhone = meta.PhoneNumber == null ? null : normalizePhone(meta.PhoneNumber);
+  let queryResult = null;
 
   if (resultCode === 0) {
+    try {
+      queryResult = await queryStkStatus(env, checkoutId);
+    } catch (error) {
+      queryResult = { error: String(error.message || error) };
+    }
+    const queryCode = Number(queryResult?.data?.ResultCode);
+    const queryConfirmed = queryResult?.httpStatus === 200 && queryCode === 0;
     const matchesAmount = paidAmount !== null && paidAmount === Number(order.amount);
     const matchesPhone = paidPhone !== null && paidPhone === order.phone;
-    status = matchesAmount && matchesPhone && receipt ? "paid" : "review";
+    status = queryConfirmed && matchesAmount && matchesPhone && receipt ? "paid" : "review";
   }
 
   await env.DB.prepare(
-    "UPDATE payment_orders SET status = ?, result_code = ?, result_desc = ?, mpesa_receipt = ?, paid_amount = ?, paid_phone = ?, callback_json = ?, updated_at = CURRENT_TIMESTAMP WHERE checkout_request_id = ?"
-  ).bind(status, Number.isFinite(resultCode) ? resultCode : -1, resultDesc, receipt, paidAmount, paidPhone, JSON.stringify(payload), checkoutId).run();
+    "UPDATE payment_orders SET status = ?, result_code = ?, result_desc = ?, mpesa_receipt = ?, paid_amount = ?, paid_phone = ?, callback_json = ?, stk_query_json = ?, updated_at = CURRENT_TIMESTAMP WHERE checkout_request_id = ?"
+  ).bind(status, Number.isFinite(resultCode) ? resultCode : -1, resultDesc, receipt, paidAmount, paidPhone, JSON.stringify(payload), queryResult ? JSON.stringify(queryResult) : null, checkoutId).run();
 
   return json({ ResultCode: 0, ResultDesc: "Callback accepted." });
 }
