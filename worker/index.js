@@ -209,6 +209,36 @@ async function handleCallback(request, env) {
   return json({ ResultCode: 0, ResultDesc: "Callback accepted." });
 }
 
+async function handleDiagnosticStkQuery(request, env, origin) {
+  const expectedToken = env.MPESA_DIAGNOSTIC_TOKEN;
+  const suppliedAuthorization = request.headers.get("Authorization") || "";
+  if (!expectedToken || suppliedAuthorization !== "Bearer " + expectedToken) {
+    return json({ error: "Unauthorized." }, 401, origin);
+  }
+  if (!env.DB) return json({ error: "Payment database is not configured." }, 503, origin);
+
+  const url = new URL(request.url);
+  const orderId = url.searchParams.get("orderId");
+  if (!orderId) return json({ error: "Provide orderId." }, 400, origin);
+
+  const order = await env.DB.prepare(
+    "SELECT order_id, status, checkout_request_id FROM payment_orders WHERE order_id = ?"
+  ).bind(orderId).first();
+  if (!order) return json({ error: "Order not found." }, 404, origin);
+  if (!order.checkout_request_id) {
+    return json({ error: "This order has no CheckoutRequestID yet.", orderId }, 409, origin);
+  }
+
+  const query = await queryStkStatus(env, order.checkout_request_id);
+  return json({
+    orderId,
+    orderStatusBeforeQuery: order.status,
+    checkoutRequestId: order.checkout_request_id,
+    stkQueryHttpStatus: query.httpStatus,
+    stkQueryResponse: query.data || query.raw || null
+  }, 200, origin);
+}
+
 async function handleOrderStatus(request, env, origin) {
   if (!env.DB) return json({ error: "Payment database is not configured." }, 503, origin);
   const url = new URL(request.url);
@@ -248,6 +278,9 @@ export default {
     }
     if (url.pathname === "/api/mpesa/callback" && request.method === "POST") {
       return handleCallback(request, env);
+    }
+    if (url.pathname === "/api/admin/stk-query" && request.method === "GET") {
+      return handleDiagnosticStkQuery(request, env, origin);
     }
     if (url.pathname === "/api/order-status" && request.method === "GET") {
       return handleOrderStatus(request, env, origin);
