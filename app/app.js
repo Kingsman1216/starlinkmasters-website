@@ -10,7 +10,7 @@ function showResult(message,kind=""){checkoutResult.className="checkout-result"+
 checkoutForm.addEventListener("submit",async event=>{event.preventDefault();if(!checkoutForm.reportValidity())return;checkoutButton.disabled=true;checkoutButton.textContent="Sending request…";showResult("Contacting the STARLINK MASTERS Sandbox API…");
 const phone=checkoutForm.phone.value.trim(),amount=Number(checkoutForm.amount.value),course=checkoutForm.course.value;
 try{
-const response=await fetch(API_BASE+"/api/stk-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,amount})});
+const response=await fetch(API_BASE+"/api/stk-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,amount,course})});
 const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"The STK Push request could not be created.");
 showResult("STK Push request accepted. Order: "+data.orderId+". Checking payment status…","info");
 let latest=null;
