@@ -312,6 +312,60 @@ async function handleLearnerAccess(request, env, origin) {
   }, 200, origin);
 }
 
+async function verifyLearnerCourse(env, phone, receipt, courseName) {
+  return env.DB.prepare(
+    "SELECT e.enrollment_id FROM payment_orders p INNER JOIN course_enrollments e ON e.order_id = p.order_id WHERE p.phone = ? AND p.mpesa_receipt = ? AND p.status = 'paid' AND e.status = 'active' AND e.course_name = ? LIMIT 1"
+  ).bind(phone, receipt, courseName).first();
+}
+
+async function handleCourseLessons(request, env, origin) {
+  if (!env.DB) return json({ error: "Learner database is not configured." }, 503, origin);
+  let input;
+  try { input = await request.json(); } catch { return json({ error: "Request body must be valid JSON." }, 400, origin); }
+  const phone = normalizePhone(input.phone);
+  const receipt = String(input.receipt || "").trim().toUpperCase();
+  const courseName = String(input.courseName || "").trim();
+  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !ALLOWED_COURSES.has(courseName)) {
+    return json({ error: "Enter valid learner verification details and select an enrolled course." }, 400, origin);
+  }
+  const enrollment = await verifyLearnerCourse(env, phone, receipt, courseName);
+  if (!enrollment) return json({ error: "This receipt does not verify an active enrolment in that course." }, 403, origin);
+  const result = await env.DB.prepare(
+    "SELECT l.lesson_id, l.module_title, l.lesson_title, l.lesson_order, l.content_markdown, CASE WHEN p.completed_at IS NULL THEN 0 ELSE 1 END AS completed FROM course_lessons l LEFT JOIN lesson_progress p ON p.lesson_id = l.lesson_id AND p.enrollment_id = ? WHERE l.course_name = ? AND l.status = 'published' ORDER BY l.lesson_order ASC"
+  ).bind(enrollment.enrollment_id, courseName).all();
+  return json({ courseName, lessons: result.results || [] }, 200, origin);
+}
+
+async function handleLessonProgress(request, env, origin) {
+  if (!env.DB) return json({ error: "Learner database is not configured." }, 503, origin);
+  let input;
+  try { input = await request.json(); } catch { return json({ error: "Request body must be valid JSON." }, 400, origin); }
+  const phone = normalizePhone(input.phone);
+  const receipt = String(input.receipt || "").trim().toUpperCase();
+  const courseName = String(input.courseName || "").trim();
+  const lessonId = String(input.lessonId || "").trim();
+  const completed = input.completed === true;
+  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !ALLOWED_COURSES.has(courseName) || !lessonId) {
+    return json({ error: "Invalid learner, course or lesson details." }, 400, origin);
+  }
+  const enrollment = await verifyLearnerCourse(env, phone, receipt, courseName);
+  if (!enrollment) return json({ error: "This receipt does not verify an active enrolment in that course." }, 403, origin);
+  const lesson = await env.DB.prepare(
+    "SELECT lesson_id FROM course_lessons WHERE lesson_id = ? AND course_name = ? AND status = 'published'"
+  ).bind(lessonId, courseName).first();
+  if (!lesson) return json({ error: "Published lesson not found." }, 404, origin);
+  if (completed) {
+    await env.DB.prepare(
+      "INSERT INTO lesson_progress (enrollment_id, lesson_id, completed_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(enrollment_id, lesson_id) DO UPDATE SET completed_at = CURRENT_TIMESTAMP"
+    ).bind(enrollment.enrollment_id, lessonId).run();
+  } else {
+    await env.DB.prepare(
+      "DELETE FROM lesson_progress WHERE enrollment_id = ? AND lesson_id = ?"
+    ).bind(enrollment.enrollment_id, lessonId).run();
+  }
+  return json({ success: true, completed }, 200, origin);
+}
+
 async function handleOrderStatus(request, env, origin) {
   if (!env.DB) return json({ error: "Payment database is not configured." }, 503, origin);
   const url = new URL(request.url);
@@ -357,6 +411,12 @@ export default {
     }
     if (url.pathname === "/api/learner-access" && request.method === "POST") {
       return handleLearnerAccess(request, env, origin);
+    }
+    if (url.pathname === "/api/course-lessons" && request.method === "POST") {
+      return handleCourseLessons(request, env, origin);
+    }
+    if (url.pathname === "/api/lesson-progress" && request.method === "POST") {
+      return handleLessonProgress(request, env, origin);
     }
     if (url.pathname === "/api/order-status" && request.method === "GET") {
       return handleOrderStatus(request, env, origin);
