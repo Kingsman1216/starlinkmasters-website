@@ -136,6 +136,9 @@ function renderLearnerDashboard(data,phone,receipt){
     const button=make("button","open-course-button","Open learning space");button.type="button";
     button.addEventListener("click",()=>openCourse(course,card,phone,receipt,button));
     card.append(button);courseGrid.append(card);
+    fetch(API_BASE+"/api/course-lessons",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,receipt,courseName:course.courseName})})
+      .then(async response=>{const payload=await response.json();if(response.ok&&Array.isArray(payload.lessons))updateCourseProgress(card,payload.lessons)})
+      .catch(()=>{const caption=card.querySelector(".progress-caption");if(caption)caption.textContent="Open the course to load your progress"});
   });
   dashboard.append(courseGrid);
 }
