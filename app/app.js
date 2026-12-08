@@ -31,3 +31,43 @@ else{showResult("The order is still pending. Save this order ID and check again 
 finally{checkoutButton.disabled=false;checkoutButton.textContent="Send M-Pesa STK Push"}
 });
 let deferredPrompt;const installBtn=document.querySelector("#installBtn");window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;installBtn.classList.remove("hidden")});installBtn.addEventListener("click",async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.classList.add("hidden")});if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+const learnerForm=document.querySelector("#learnerForm");
+const learnerButton=document.querySelector("#learnerButton");
+const learnerResult=document.querySelector("#learnerResult");
+function showLearnerResult(message,kind=""){learnerResult.className="portal-result"+(kind?" "+kind:"");learnerResult.textContent=message}
+learnerForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!learnerForm.reportValidity())return;
+  learnerButton.disabled=true;
+  learnerButton.textContent="Verifying purchase…";
+  showLearnerResult("Checking your payment and enrolment…","info");
+  const phone=learnerForm.phone.value.trim();
+  const receipt=learnerForm.receipt.value.trim().toUpperCase();
+  try{
+    const response=await fetch(API_BASE+"/api/learner-access",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({phone,receipt})
+    });
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"We could not verify this purchase.");
+    const e=data.enrollment;
+    learnerResult.className="portal-result success";
+    learnerResult.innerHTML="";
+    const heading=document.createElement("h3");
+    heading.textContent=e.courseName;
+    const status=document.createElement("p");
+    status.textContent="Enrolment: "+e.status;
+    const materials=document.createElement("p");
+    materials.textContent=e.contentStatus==="pending_materials"
+      ?"Your payment is verified and your enrolment is active. Course materials are being prepared; we will notify you when lessons are available."
+      :"Your payment and enrolment are verified. Contact support if lesson access is not yet visible.";
+    learnerResult.append(heading,status,materials);
+  }catch(error){
+    showLearnerResult(error.message||"An unexpected verification error occurred.","error");
+  }finally{
+    learnerButton.disabled=false;
+    learnerButton.textContent="Verify and view my course";
+  }
+});
