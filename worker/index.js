@@ -349,7 +349,10 @@ export default {
     if (url.pathname === "/api/admin/stk-query" && request.method === "GET") {
       return handleDiagnosticStkQuery(request, env, origin);
     }
-    if (url.pathname === "/api/learner-access" && request.method === "POST") {\n      return handleLearnerAccess(request, env, origin);\n    }\n    if (url.pathname === "/api/order-status" && request.method === "GET") {
+    if (url.pathname === "/api/learner-access" && request.method === "POST") {
+      return handleLearnerAccess(request, env, origin);
+    }
+    if (url.pathname === "/api/order-status" && request.method === "GET") {
       return handleOrderStatus(request, env, origin);
     }
     return json({ error: "Not found." }, 404, origin);
