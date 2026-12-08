@@ -1,9 +1,57 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#082b59"><meta name="description" content="Digital courses and learning resources from STARLINK MASTERS Academy, Kenya."><link rel="manifest" href="manifest.json"><link rel="icon" href="../favicon.svg"><link rel="stylesheet" href="styles.css"><title>STARLINK MASTERS | Digital Store</title></head><body>
-<header class="topbar"><a class="brand" href="./"><span class="brand-mark">SM</span><span>STARLINK <b>MASTERS</b><small>DIGITAL STORE & ACADEMY</small></span></a><button id="installBtn" class="install hidden">Install app</button><a class="help-link" href="https://wa.me/254718905020?text=Hello%20STARLINK%20MASTERS%2C%20I%20need%20help%20with%20the%20Digital%20Store.">Need help?</a></header>
-<main><section class="hero"><div class="eyebrow">LEARN • CREATE • GROW</div><h1>Useful digital skills.<br><span>On your schedule.</span></h1><p>Explore practical training and digital learning resources from STARLINK MASTERS Academy.</p><div class="hero-pills"><span>Kenya-wide access</span><span>M-Pesa accepted</span><span>Learn at your pace</span></div></section>
-<section class="section-head"><div><div class="eyebrow">THE STORE</div><h2>Explore learning</h2><p>Choose a learning option and follow the enrolment steps.</p></div><div class="search-wrap"><input id="search" type="search" placeholder="Search courses…" aria-label="Search courses"></div></section><section id="products" class="product-grid" aria-live="polite"></section>
-<section class="learner-panel" id="learner-portal"><div class="eyebrow">LEARNER PORTAL</div><h2>Access your courses</h2><p class="portal-intro">Verify one completed purchase to view your active course enrolments in one dashboard.</p><form id="learnerForm"><div class="portal-fields"><div><label for="learnerPhone">Payment phone number</label><input id="learnerPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712345678 or 254712345678" required></div><div><label for="learnerReceipt">M-Pesa receipt number</label><input id="learnerReceipt" name="receipt" type="text" autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="e.g. UL8BL5Z9GN" required></div></div><button id="learnerButton" type="submit">Verify and view my courses</button></form><div id="learnerResult" class="portal-result" role="status" aria-live="polite">Your verified courses and lesson availability will appear here.</div><p class="portal-note">This is receipt-based purchase verification, not an SMS one-time-password login. One verified receipt displays active enrolments linked to that payment phone number. Keep your M-Pesa receipt private. For help, contact <a href="https://wa.me/254718905020">STARLINK MASTERS on WhatsApp</a>.</p></section><section class="checkout-test" id="mpesa-checkout"><div class="eyebrow">SECURE M-PESA CHECKOUT</div><h2>Pay for a course</h2><p class="checkout-intro">Choose your course and enter the agreed amount. An STK Push will be sent to the Safaricom number you provide.</p><form id="checkoutForm"><label for="course">Course / item</label><select id="course" name="course" required><option value="" selected disabled>Choose a course</option><option value="AI & Web Development">AI & Web Development</option><option value="Computer Literacy">Computer Literacy</option><option value="Excel for Work & Business">Excel for Work & Business</option><option value="Data Analysis Foundations">Data Analysis Foundations</option></select><div class="checkout-fields"><div><label for="phone">Safaricom phone number</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 2547XXXXXXXX or 07XXXXXXXX" required></div><div><label for="amount">Agreed amount (KSh)</label><input id="amount" name="amount" type="number" min="1" max="150000" step="1" placeholder="Enter course fee" required></div></div><button id="checkoutButton" type="submit">Send M-Pesa STK Push</button></form><div id="checkoutResult" class="checkout-result" role="status" aria-live="polite">Payment status and your order reference will appear here.</div></section>
-<section class="payment-panel"><div><div class="eyebrow">SIMPLE PAYMENT</div><h2>Pay with M-Pesa</h2><p>For actual enrolment, use the STARLINK MASTERS Buy Goods Till and keep your M-Pesa confirmation message.</p></div><div class="till-card"><small>BUY GOODS TILL NUMBER</small><strong>9444009</strong><button id="copyTill" class="copy-btn">Copy Till number</button></div></section>
-<section class="steps"><div class="eyebrow">HOW IT WORKS</div><h2>From selection to learning</h2><div class="step-grid"><article><b>01</b><h3>Choose</h3><p>Select a course or learning resource.</p></article><article><b>02</b><h3>Pay</h3><p>For real enrolment, pay using the Till number and retain your M-Pesa confirmation.</p></article><article><b>03</b><h3>Confirm</h3><p>Send your name, selected course and payment confirmation to our team on WhatsApp.</p></article></div></section>
-<section class="notice"><b>About digital delivery</b><p>Course selections are now attached to payment orders. Automatic enrolment is deliberately restricted to verified production payments; Sandbox tests never grant course access. Lesson delivery will be enabled after the course materials are uploaded and secure access is configured.</p></section></main>
-<footer><span>© <span id="year"></span> STARLINK MASTERS</span><span>Operated by MJONIS SERVICE PROVIDERS</span><a href="https://starlinkmasters.co.ke/">Main website</a></footer><script src="app.js" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#082b59">
+  <meta name="description" content="Learn practical digital skills with STARLINK MASTERS Academy. Access your courses, lessons and learning progress securely.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <title>STARLINK MASTERS Academy | Learner Portal</title>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../" aria-label="STARLINK MASTERS home"><span class="brand-mark">SM</span><span>STARLINK <b>MASTERS</b><small>ACADEMY • LEARNER PORTAL</small></span></a>
+  <nav class="topnav" aria-label="Main navigation"><a href="#courses">Courses</a><a href="#learner-portal">My learning</a><a href="#mpesa-checkout">Enrol</a></nav>
+  <div class="top-actions"><button id="installBtn" class="install hidden" type="button">Install app</button><a class="help-link" href="https://wa.me/254718905020?text=Hello%20STARLINK%20MASTERS%20Academy%2C%20I%20need%20learning%20support.">Get help</a></div>
+</header>
+<main>
+  <section class="hero">
+    <div class="hero-copy"><div class="eyebrow">STARLINK MASTERS ACADEMY</div><h1>Build skills.<br><span>Put them to work.</span></h1><p>Practical, self-paced digital learning designed to help you develop confidence, solve real problems and create useful work.</p><div class="hero-pills"><span>Learn at your pace</span><span>Practical activities</span><span>Kenya-wide access</span></div></div>
+    <aside class="hero-aside"><div class="hero-aside-icon">✦</div><p class="aside-kicker">YOUR NEXT SKILL STARTS HERE</p><h2>Learn something useful today.</h2><p>Sign in to continue your courses and keep track of your progress.</p><a href="#learner-portal" class="text-link">Go to learner portal →</a></aside>
+  </section>
+
+  <section class="section-head" id="courses"><div><div class="eyebrow">ACADEMY CATALOGUE</div><h2>Explore our courses</h2><p>Choose a course to view enrolment options and start building practical skills.</p></div><div class="search-wrap"><label class="sr-only" for="search">Search courses</label><input id="search" type="search" placeholder="Search courses…" aria-label="Search courses"></div></section>
+  <section id="products" class="product-grid" aria-live="polite"></section>
+
+  <section class="learner-section" id="learner-portal">
+    <div class="learner-heading"><div><div class="eyebrow">STUDENT SPACE</div><h2>Your learning dashboard</h2><p>Verify your purchase to access your enrolled courses and saved progress.</p></div><div class="secure-note"><span class="secure-dot"></span> Secure course access</div></div>
+    <div class="auth-card">
+      <div class="auth-icon">↗</div><div><h3>Welcome back, learner</h3><p>Enter the Safaricom number used to pay and the M-Pesa receipt from your confirmation message.</p></div>
+      <form id="learnerForm" class="auth-form">
+        <div class="field"><label for="learnerPhone">Payment phone number</label><input id="learnerPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712345678 or 254712345678" required></div>
+        <div class="field"><label for="learnerReceipt">M-Pesa receipt number</label><input id="learnerReceipt" name="receipt" type="text" autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="e.g. UL8BL5Z9GN" required></div>
+        <button id="learnerButton" class="primary-button" type="submit">Verify and access my courses</button>
+      </form>
+      <div id="learnerResult" class="portal-result" role="status" aria-live="polite">Your verified courses will appear here after verification.</div>
+      <p class="portal-note">This is receipt-based purchase verification, not an SMS one-time-password login. Keep your M-Pesa receipt private. Need help? <a href="https://wa.me/254718905020">Contact the Academy on WhatsApp</a>.</p>
+    </div>
+    <div id="learnerDashboard" class="learner-dashboard hidden" aria-live="polite"></div>
+  </section>
+
+  <section class="checkout-section" id="mpesa-checkout">
+    <div class="checkout-copy"><div class="eyebrow">SIMPLE, SECURE ENROLMENT</div><h2>Ready to start learning?</h2><p>Choose your course and enter the agreed fee. An M-Pesa STK Push will be sent to your Safaricom phone.</p><div class="till-card"><div><small>STARLINK MASTERS BUY GOODS TILL</small><strong>9444009</strong></div><button id="copyTill" class="copy-btn" type="button">Copy Till number</button></div></div>
+    <div class="checkout-card"><h3>Course enrolment</h3><p>Use the agreed course amount. Sandbox payments do not activate course access.</p><form id="checkoutForm">
+      <div class="field"><label for="course">Course</label><select id="course" name="course" required><option value="" selected disabled>Choose a course</option><option value="AI & Web Development">AI & Web Development</option><option value="Computer Literacy">Computer Literacy</option><option value="Excel for Work & Business">Excel for Work & Business</option><option value="Data Analysis Foundations">Data Analysis Foundations</option></select></div>
+      <div class="field"><label for="phone">Safaricom phone number</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXX or 2547XXXXXXXX" required></div>
+      <div class="field"><label for="amount">Agreed amount (KSh)</label><input id="amount" name="amount" type="number" min="1" max="150000" step="1" placeholder="Enter agreed fee" required></div>
+      <button id="checkoutButton" class="primary-button" type="submit">Send M-Pesa STK Push</button>
+    </form><div id="checkoutResult" class="checkout-result" role="status" aria-live="polite">Payment status and your order reference will appear here.</div></div>
+  </section>
+  <section class="steps"><div class="eyebrow">HOW IT WORKS</div><h2>From enrolment to achievement</h2><div class="step-grid"><article><b>01</b><h3>Choose your course</h3><p>Find a practical learning programme that matches your goals.</p></article><article><b>02</b><h3>Complete payment</h3><p>Pay using the agreed M-Pesa checkout or the Academy Buy Goods Till.</p></article><article><b>03</b><h3>Learn and practise</h3><p>Access published lessons, complete activities and track your progress.</p></article></div></section>
+</main>
+<footer><span>© <span id="year"></span> STARLINK MASTERS ACADEMY</span><span>Operated by MJONIS SERVICE PROVIDERS</span><a href="../">Main website</a></footer>
+<script src="app.js" defer></script>
+</body>
+</html>
