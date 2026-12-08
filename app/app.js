@@ -36,7 +36,7 @@ const learnerForm=document.querySelector("#learnerForm");
 const learnerButton=document.querySelector("#learnerButton");
 const learnerResult=document.querySelector("#learnerResult");
 function showLearnerResult(message,kind=""){learnerResult.className="portal-result"+(kind?" "+kind:"");learnerResult.textContent=message}
-function renderLearnerDashboard(data){
+function renderLearnerDashboard(data, phone, receipt){
   learnerResult.className="portal-result success";
   learnerResult.replaceChildren();
   const title=document.createElement("h3");
@@ -62,10 +62,81 @@ function renderLearnerDashboard(data){
     const label=document.createElement("span");
     label.className="locked-label";
     label.textContent="Lessons not yet published";
-    card.append(heading,status,lesson,label);
+    const openButton=document.createElement("button");
+    openButton.type="button";
+    openButton.className="open-course-button";
+    openButton.textContent="Open course";
+    openButton.addEventListener("click",()=>openCourseLessons(course.courseName,card,phone,receipt,openButton));
+    card.append(heading,status,lesson,label,openButton);
     list.append(card);
   });
   learnerResult.append(title,summary,list);
+}
+async function openCourseLessons(courseName,card,phone,receipt,button){
+  const existing=card.querySelector(".course-lessons");
+  if(existing){existing.remove();button.textContent="Open course";return}
+  button.disabled=true;
+  button.textContent="Loading lessons…";
+  try{
+    const response=await fetch(API_BASE+"/api/course-lessons",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({phone,receipt,courseName})
+    });
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Could not load course lessons.");
+    const panel=document.createElement("section");
+    panel.className="course-lessons";
+    const heading=document.createElement("h5");
+    heading.textContent="Course lessons";
+    panel.append(heading);
+    if(!data.lessons.length){
+      const empty=document.createElement("p");
+      empty.textContent="No lessons have been published for this course yet. Your enrolment remains active.";
+      panel.append(empty);
+    }
+    data.lessons.forEach(lesson=>{
+      const item=document.createElement("article");
+      item.className="course-lesson";
+      const title=document.createElement("h6");
+      title.textContent=lesson.lesson_order+". "+lesson.lesson_title;
+      const module=document.createElement("p");
+      module.className="lesson-module";
+      module.textContent=lesson.module_title;
+      const content=document.createElement("p");
+      content.className="lesson-content";
+      content.textContent=lesson.content_markdown;
+      const label=document.createElement("label");
+      label.className="lesson-complete-label";
+      const checkbox=document.createElement("input");
+      checkbox.type="checkbox";
+      checkbox.checked=Number(lesson.completed)===1;
+      const labelText=document.createElement("span");
+      labelText.textContent="Mark lesson as complete";
+      checkbox.addEventListener("change",async()=>{
+        checkbox.disabled=true;
+        try{
+          const progressResponse=await fetch(API_BASE+"/api/lesson-progress",{
+            method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({phone,receipt,courseName,lessonId:lesson.lesson_id,completed:checkbox.checked})
+          });
+          const progressData=await progressResponse.json();
+          if(!progressResponse.ok)throw new Error(progressData.error||"Progress could not be saved.");
+          lesson.completed=checkbox.checked?1:0;
+        }catch(error){
+          checkbox.checked=!checkbox.checked;
+          window.alert(error.message||"Progress could not be saved.");
+        }finally{checkbox.disabled=false}
+      });
+      label.append(checkbox,labelText);
+      item.append(module,title,content,label);
+      panel.append(item);
+    });
+    card.append(panel);
+    button.textContent="Close lessons";
+  }catch(error){
+    window.alert(error.message||"Unable to load lessons.");
+    button.textContent="Open course";
+  }finally{button.disabled=false}
 }
 learnerForm.addEventListener("submit",async event=>{
   event.preventDefault();
@@ -83,7 +154,7 @@ learnerForm.addEventListener("submit",async event=>{
     });
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"We could not verify this purchase.");
-    renderLearnerDashboard(data);
+    renderLearnerDashboard(data,phone,receipt);
   }catch(error){
     showLearnerResult(error.message||"An unexpected verification error occurred.","error");
   }finally{
