@@ -7,7 +7,7 @@ const checkoutForm=document.querySelector("#checkoutForm"),checkoutButton=docume
 const API_BASE="https://starlink-masters-api.oderajo.workers.dev";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function showResult(message,kind=""){checkoutResult.className="checkout-result"+(kind?" "+kind:"");checkoutResult.textContent=message}
-checkoutForm.addEventListener("submit",async event=>{event.preventDefault();if(!checkoutForm.reportValidity())return;checkoutButton.disabled=true;checkoutButton.textContent="Sending request…";showResult("Contacting the STARLINK MASTERS Sandbox API…");
+checkoutForm.addEventListener("submit",async event=>{event.preventDefault();if(!checkoutForm.reportValidity())return;checkoutButton.disabled=true;checkoutButton.textContent="Sending request…";showResult("Contacting the STARLINK MASTERS M-Pesa API…");
 const phone=checkoutForm.phone.value.trim(),amount=Number(checkoutForm.amount.value),course=checkoutForm.course.value;
 try{
 const response=await fetch(API_BASE+"/api/stk-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,amount,course})});
@@ -22,12 +22,12 @@ latest=statusData.order;
 if(["paid","failed","review","request_failed"].includes(latest.status))break;
 }
 if(!latest){showResult("Order created: "+data.orderId+". The status check did not return an order. Contact support with this order ID.","warning");return}
-if(latest.status==="paid"){showResult("Payment confirmed by the Sandbox. Receipt: "+(latest.mpesa_receipt||"not supplied")+". This is a test only; no course access is issued.","success")}
-else if(latest.status==="failed"){showResult("Sandbox payment failed: "+(latest.result_desc||"Safaricom did not complete the request.")+" Order: "+data.orderId,"error")}
+if(latest.status==="paid"){showResult("Payment confirmed. M-Pesa receipt: "+(latest.mpesa_receipt||"not supplied")+"","success")}
+else if(latest.status==="failed"){showResult("M-Pesa payment failed: "+(latest.result_desc||"Safaricom did not complete the request.")+" Order: "+data.orderId,"error")}
 else if(latest.status==="review"){showResult("Payment needs manual review. Do not treat it as paid. Order: "+data.orderId,"warning")}
 else if(latest.status==="request_failed"){showResult("The STK request failed: "+(latest.result_desc||"Unknown request error")+". Order: "+data.orderId,"error")}
 else{showResult("The order is still pending. Save this order ID and check again later: "+data.orderId,"info")}
 }catch(error){showResult(error.message||"An unexpected checkout error occurred.","error")}
-finally{checkoutButton.disabled=false;checkoutButton.textContent="Send Sandbox STK Push"}
+finally{checkoutButton.disabled=false;checkoutButton.textContent="Send M-Pesa STK Push"}
 });
 let deferredPrompt;const installBtn=document.querySelector("#installBtn");window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;installBtn.classList.remove("hidden")});installBtn.addEventListener("click",async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.classList.add("hidden")});if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
