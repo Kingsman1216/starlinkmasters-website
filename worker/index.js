@@ -36,14 +36,28 @@ function darajaTimestamp() {
   return p.year + p.month + p.day + p.hour + p.minute + p.second;
 }
 
-function darajaBase(env) { return env.MPESA_ENVIRONMENT === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke"; }
+function mpesaConfig(env) {
+  const production = env.MPESA_ENVIRONMENT === "production";
+  const shortcode = production ? env.MPESA_PROD_SHORTCODE : (env.MPESA_SHORTCODE || "174379");
+  return {
+    production,
+    baseUrl: production ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke",
+    consumerKey: production ? env.MPESA_PROD_CONSUMER_KEY : env.MPESA_CONSUMER_KEY,
+    consumerSecret: production ? env.MPESA_PROD_CONSUMER_SECRET : env.MPESA_CONSUMER_SECRET,
+    passkey: production ? env.MPESA_PROD_PASSKEY : env.MPESA_PASSKEY,
+    shortcode,
+    partyB: production ? env.MPESA_PROD_TILL_NUMBER : shortcode,
+    transactionType: production ? "CustomerBuyGoodsOnline" : "CustomerPayBillOnline"
+  };
+}
 
 async function getAccessToken(env) {
-  const key = env.MPESA_CONSUMER_KEY;
-  const secret = env.MPESA_CONSUMER_SECRET;
+  const config = mpesaConfig(env);
+  const key = config.consumerKey;
+  const secret = config.consumerSecret;
   if (!key || !secret) throw new Error("Missing Daraja Consumer Key or Consumer Secret Worker secret.");
   const credentials = btoa(key + ":" + secret);
-  const response = await fetch(darajaBase(env) + "/oauth/v1/generate?grant_type=client_credentials", {
+  const response = await fetch(config.baseUrl + "/oauth/v1/generate?grant_type=client_credentials", {
     method: "GET",
     headers: { Authorization: "Basic " + credentials }
   });
@@ -62,15 +76,20 @@ function metadataMap(callback) {
 }
 
 async function queryStkStatus(env, checkoutRequestId) {
+  const config = mpesaConfig(env);
+  if (!config.shortcode || !config.passkey) {
+    throw new Error(config.production
+      ? "Missing MPESA_PROD_SHORTCODE or MPESA_PROD_PASSKEY Worker configuration."
+      : "Missing MPESA_SHORTCODE or MPESA_PASSKEY Worker configuration.");
+  }
   const token = await getAccessToken(env);
-  const shortcode = env.MPESA_SHORTCODE || "174379";
   const timestamp = darajaTimestamp();
-  const password = btoa(shortcode + env.MPESA_PASSKEY + timestamp);
-  const response = await fetch(darajaBase(env) + "/mpesa/stkpushquery/v1/query", {
+  const password = btoa(config.shortcode + config.passkey + timestamp);
+  const response = await fetch(config.baseUrl + "/mpesa/stkpushquery/v1/query", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify({
-      BusinessShortCode: shortcode,
+      BusinessShortCode: config.shortcode,
       Password: password,
       Timestamp: timestamp,
       CheckoutRequestID: checkoutRequestId
@@ -94,9 +113,15 @@ async function handleStkPush(request, env, origin) {
   if (!ALLOWED_COURSES.has(courseName)) return json({ error: "Select a valid STARLINK MASTERS course." }, 400, origin);
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 150000) return json({ error: "Amount must be a whole KSh value between 1 and 150,000." }, 400, origin);
 
-  const shortcode = env.MPESA_SHORTCODE || "174379";
-  const passkey = env.MPESA_PASSKEY;
-  if (!passkey) return json({ error: "Missing MPESA_PASSKEY Worker secret." }, 500, origin);
+  const config = mpesaConfig(env);
+  if (!config.shortcode || !config.passkey) {
+    return json({ error: config.production
+      ? "Missing MPESA_PROD_SHORTCODE or MPESA_PROD_PASSKEY Worker configuration."
+      : "Missing MPESA_SHORTCODE or MPESA_PASSKEY Worker configuration." }, 500, origin);
+  }
+  if (config.production && !config.partyB) {
+    return json({ error: "Missing MPESA_PROD_TILL_NUMBER Worker variable." }, 500, origin);
+  }
 
   const orderId = crypto.randomUUID();
   await env.DB.prepare(
@@ -106,18 +131,18 @@ async function handleStkPush(request, env, origin) {
   try {
     const token = await getAccessToken(env);
     const timestamp = darajaTimestamp();
-    const password = btoa(shortcode + passkey + timestamp);
-    const stkResponse = await fetch(darajaBase(env) + "/mpesa/stkpush/v1/processrequest", {
+    const password = btoa(config.shortcode + config.passkey + timestamp);
+    const stkResponse = await fetch(config.baseUrl + "/mpesa/stkpush/v1/processrequest", {
       method: "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({
-        BusinessShortCode: shortcode,
+        BusinessShortCode: config.shortcode,
         Password: password,
         Timestamp: timestamp,
-        TransactionType: "CustomerPayBillOnline",
+        TransactionType: config.transactionType,
         Amount: amount,
         PartyA: phone,
-        PartyB: shortcode,
+        PartyB: config.partyB,
         PhoneNumber: phone,
         CallBackURL: "https://starlink-masters-api.oderajo.workers.dev/api/mpesa/callback",
         AccountReference: ("SM-" + orderId.slice(0, 10)).slice(0, 12),
@@ -229,7 +254,16 @@ async function handleDiagnosticStkQuery(request, env, origin) {
     return json({ error: "This order has no CheckoutRequestID yet.", orderId }, 409, origin);
   }
 
-  const query = await queryStkStatus(env, order.checkout_request_id);
+  let query;
+  try {
+    query = await queryStkStatus(env, order.checkout_request_id);
+  } catch (error) {
+    query = { httpStatus: 0, error: String(error.message || error) };
+  }
+  await env.DB.prepare(
+    "UPDATE payment_orders SET stk_query_json = ?, updated_at = CURRENT_TIMESTAMP WHERE order_id = ?"
+  ).bind(JSON.stringify(query), orderId).run();
+
   return json({
     orderId,
     orderStatusBeforeQuery: order.status,
