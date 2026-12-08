@@ -36,12 +36,43 @@ const learnerForm=document.querySelector("#learnerForm");
 const learnerButton=document.querySelector("#learnerButton");
 const learnerResult=document.querySelector("#learnerResult");
 function showLearnerResult(message,kind=""){learnerResult.className="portal-result"+(kind?" "+kind:"");learnerResult.textContent=message}
+function renderLearnerDashboard(data){
+  learnerResult.className="portal-result success";
+  learnerResult.replaceChildren();
+  const title=document.createElement("h3");
+  title.textContent="Your learning dashboard";
+  const summary=document.createElement("p");
+  const courses=Array.isArray(data.enrollments)?data.enrollments:[];
+  summary.textContent="Verified learner: "+data.learner.phone+" • "+courses.length+" active course"+(courses.length===1?"":"s");
+  const list=document.createElement("div");
+  list.className="learner-course-list";
+  courses.forEach(course=>{
+    const card=document.createElement("article");
+    card.className="learner-course";
+    const heading=document.createElement("h4");
+    heading.textContent=course.courseName;
+    const status=document.createElement("p");
+    status.className="course-status";
+    status.textContent="Enrolment: "+course.status;
+    const lesson=document.createElement("p");
+    lesson.className="lesson-status";
+    lesson.textContent=course.contentStatus==="pending_materials"
+      ?"Lessons are being prepared. Your enrolment is active; course content will appear here when published."
+      :"Your enrolment is active. Lesson access will be enabled when the course content is published.";
+    const label=document.createElement("span");
+    label.className="locked-label";
+    label.textContent="Lessons not yet published";
+    card.append(heading,status,lesson,label);
+    list.append(card);
+  });
+  learnerResult.append(title,summary,list);
+}
 learnerForm.addEventListener("submit",async event=>{
   event.preventDefault();
   if(!learnerForm.reportValidity())return;
   learnerButton.disabled=true;
   learnerButton.textContent="Verifying purchase…";
-  showLearnerResult("Checking your payment and enrolment…","info");
+  showLearnerResult("Checking your payment and enrolments…","info");
   const phone=learnerForm.phone.value.trim();
   const receipt=learnerForm.receipt.value.trim().toUpperCase();
   try{
@@ -52,22 +83,11 @@ learnerForm.addEventListener("submit",async event=>{
     });
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"We could not verify this purchase.");
-    const e=data.enrollment;
-    learnerResult.className="portal-result success";
-    learnerResult.innerHTML="";
-    const heading=document.createElement("h3");
-    heading.textContent=e.courseName;
-    const status=document.createElement("p");
-    status.textContent="Enrolment: "+e.status;
-    const materials=document.createElement("p");
-    materials.textContent=e.contentStatus==="pending_materials"
-      ?"Your payment is verified and your enrolment is active. Course materials are being prepared; we will notify you when lessons are available."
-      :"Your payment and enrolment are verified. Contact support if lesson access is not yet visible.";
-    learnerResult.append(heading,status,materials);
+    renderLearnerDashboard(data);
   }catch(error){
     showLearnerResult(error.message||"An unexpected verification error occurred.","error");
   }finally{
     learnerButton.disabled=false;
-    learnerButton.textContent="Verify and view my course";
+    learnerButton.textContent="Verify and view my courses";
   }
 });
