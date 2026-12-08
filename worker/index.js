@@ -287,22 +287,28 @@ async function handleLearnerAccess(request, env, origin) {
     return json({ error: "Enter the phone number used for payment and a valid M-Pesa receipt." }, 400, origin);
   }
 
-  const enrollment = await env.DB.prepare(
-    "SELECT e.course_name, e.status, e.content_status, e.created_at FROM course_enrollments e INNER JOIN payment_orders p ON p.order_id = e.order_id WHERE p.phone = ? AND p.mpesa_receipt = ? AND p.status = 'paid' AND e.status = 'active' LIMIT 1"
+  const verifiedPurchase = await env.DB.prepare(
+    "SELECT p.order_id FROM payment_orders p INNER JOIN course_enrollments e ON e.order_id = p.order_id WHERE p.phone = ? AND p.mpesa_receipt = ? AND p.status = 'paid' AND e.status = 'active' LIMIT 1"
   ).bind(phone, receipt).first();
 
-  if (!enrollment) {
+  if (!verifiedPurchase) {
     return json({ error: "We could not match that phone number and M-Pesa receipt to an active enrolment. Check the details or contact support." }, 404, origin);
   }
 
+  const result = await env.DB.prepare(
+    "SELECT e.course_name, e.status, e.content_status, e.created_at FROM course_enrollments e INNER JOIN payment_orders p ON p.order_id = e.order_id WHERE p.phone = ? AND p.status = 'paid' AND e.status = 'active' ORDER BY e.created_at DESC"
+  ).bind(phone).all();
+
+  const enrollments = (result.results || []).map(enrollment => ({
+    courseName: enrollment.course_name,
+    status: enrollment.status,
+    contentStatus: enrollment.content_status,
+    enrolledAt: enrollment.created_at
+  }));
+
   return json({
     learner: { phone },
-    enrollment: {
-      courseName: enrollment.course_name,
-      status: enrollment.status,
-      contentStatus: enrollment.content_status,
-      enrolledAt: enrollment.created_at
-    }
+    enrollments
   }, 200, origin);
 }
 
