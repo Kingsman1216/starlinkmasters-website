@@ -1,32 +1,35 @@
 const API_BASE="https://starlink-masters-api.oderajo.workers.dev";
-const COURSE_NAMES=["AI & Web Development","Computer Literacy","Excel for Work & Business","Data Analysis Foundations"];
+const COURSE_NAMES=["AI & Web Development","Computer Literacy","Data Analysis Foundations","Excel for Work & Business"];
 const products=[
-{name:"AI & Web Development",type:"Flagship programme",desc:"Build websites, understand modern AI tools and develop practical front-end and web publishing skills.",meta:"Web • AI • Programming"},
-{name:"Computer Literacy",type:"Digital foundations",desc:"Develop confidence using computers, managing files, working online and completing everyday digital tasks.",meta:"Computer skills • Internet • Safety"},
-{name:"Excel for Work & Business",type:"Workplace productivity",desc:"Use spreadsheets, formulas, functions, charts and practical business reports to make better decisions.",meta:"Spreadsheets • Formulas • Reporting"},
-{name:"Data Analysis Foundations",type:"Professional skills",desc:"Learn to prepare, explore, interpret and communicate data through structured practical exercises.",meta:"Data • Analysis • Visualisation"}
+{name:"AI & Web Development",type:"Flagship programme",desc:"Build websites, understand modern AI tools and develop practical front-end and web publishing skills.",meta:"Web • AI • Programming",art:"art-ai",symbol:"</>"},
+{name:"Computer Literacy",type:"Digital foundations",desc:"Develop confidence using computers, managing files, working online and completing everyday digital tasks.",meta:"Computer skills • Internet • Safety",art:"art-computer",symbol:"⌘"},
+{name:"Data Analysis Foundations",type:"Professional skills",desc:"Learn to prepare, explore, interpret and communicate data through structured practical exercises.",meta:"Data • Analysis • Visualisation",art:"art-data",symbol:"◒"},
+{name:"Excel for Work & Business",type:"Workplace productivity",desc:"Use spreadsheets, formulas, functions, charts and practical business reports to make better decisions.",meta:"Spreadsheets • Formulas • Reporting",art:"art-excel",symbol:"▦"}
 ];
 const $=selector=>document.querySelector(selector);
 const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node};
 const grid=$("#products"),search=$("#search");
 function renderProducts(query=""){
   grid.replaceChildren();
-  const matches=products.filter(item=>(item.name+" "+item.type+" "+item.desc).toLowerCase().includes(query.toLowerCase()));
+  const matches=products.map((item,index)=>({...item,index})).filter(item=>(item.name+" "+item.type+" "+item.desc+" "+item.meta).toLowerCase().includes(query.toLowerCase()));
   if(!matches.length){grid.append(make("p","empty-state","No matching courses. Try another search."));return}
-  matches.forEach((item,index)=>{
+  matches.forEach(item=>{
     const card=make("article","product-card");
+    const art=make("div","course-art "+item.art);
+    art.append(make("span","art-code",item.symbol),make("span","art-orbit"),make("i","art-spark"));
+    const body=make("div","product-card-body");
     const top=make("div","product-top");
-    top.append(make("span","course-index",String(index+1).padStart(2,"0")),make("span","tag",item.type));
-    card.append(top,make("h3","",item.name),make("p","product-description",item.desc),make("p","product-meta",item.meta));
-    const action=make("button","product-button","View enrolment options");
+    top.append(make("span","course-index",String(item.index+1).padStart(2,"0")),make("span","tag",item.type));
+    body.append(top,make("h3","",item.name),make("p","product-description",item.desc),make("p","product-meta",item.meta));
+    const action=make("button","product-button","Explore this course");
     action.type="button";
     action.addEventListener("click",()=>{
       $("#course").value=item.name;
       history.replaceState(null,"","?course="+encodeURIComponent(item.name)+"#mpesa-checkout");
       $("#mpesa-checkout").scrollIntoView({behavior:"smooth"});
-      $("#course").focus();
+      $("#course").focus({preventScroll:true});
     });
-    card.append(action);grid.append(card);
+    body.append(action);card.append(art,body);grid.append(card);
   });
 }
 search.addEventListener("input",event=>renderProducts(event.target.value));
