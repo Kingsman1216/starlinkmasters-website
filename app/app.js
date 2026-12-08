@@ -36,6 +36,47 @@ const learnerForm=document.querySelector("#learnerForm");
 const learnerButton=document.querySelector("#learnerButton");
 const learnerResult=document.querySelector("#learnerResult");
 function showLearnerResult(message,kind=""){learnerResult.className="portal-result"+(kind?" "+kind:"");learnerResult.textContent=message}
+function renderLessonMarkdown(markdown){
+  const container=document.createElement("div");
+  container.className="lesson-rich-content";
+  const lines=String(markdown||"").replace(/\\r/g,"").split("\\n");
+  let list=null;
+  let listType="";
+  const closeList=()=>{if(list){container.append(list);list=null;listType=""}};
+  const addInline=(parent,value)=>{
+    const pattern=/\\*\\*(.+?)\\*\\*|`([^`]+)`/g;
+    let last=0,match;
+    while((match=pattern.exec(value))!==null){
+      parent.append(document.createTextNode(value.slice(last,match.index)));
+      const node=document.createElement(match[1]?"strong":"code");
+      node.textContent=match[1]||match[2];
+      parent.append(node);
+      last=pattern.lastIndex;
+    }
+    parent.append(document.createTextNode(value.slice(last)));
+  };
+  for(const raw of lines){
+    const line=raw.trim();
+    if(!line){closeList();continue}
+    const heading=line.match(/^(#{1,3})\\s+(.+)$/);
+    const bullet=line.match(/^[-*]\\s+(.+)$/);
+    const numbered=line.match(/^\\d+[.)]\\s+(.+)$/);
+    if(heading){
+      closeList();
+      const h=document.createElement("h"+Math.min(6,Number(heading[1].length)+3));
+      addInline(h,heading[2]);container.append(h);
+    }else if(bullet||numbered){
+      const type=bullet?"ul":"ol";
+      if(!list||listType!==type){closeList();list=document.createElement(type);listType=type}
+      const li=document.createElement("li");addInline(li,(bullet||numbered)[1]);list.append(li);
+    }else{
+      closeList();
+      const p=document.createElement("p");addInline(p,line);container.append(p);
+    }
+  }
+  closeList();
+  return container;
+}
 function renderLearnerDashboard(data, phone, receipt){
   learnerResult.className="portal-result success";
   learnerResult.replaceChildren();
@@ -84,6 +125,10 @@ async function openCourseLessons(courseName,card,phone,receipt,button){
     });
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Could not load course lessons.");
+    if(Array.isArray(data.lessons)&&data.lessons.length){
+      card.querySelector(".lesson-status")?.remove();
+      card.querySelector(".locked-label")?.remove();
+    }
     const panel=document.createElement("section");
     panel.className="course-lessons";
     const heading=document.createElement("h5");
@@ -102,9 +147,8 @@ async function openCourseLessons(courseName,card,phone,receipt,button){
       const module=document.createElement("p");
       module.className="lesson-module";
       module.textContent=lesson.module_title;
-      const content=document.createElement("p");
-      content.className="lesson-content";
-      content.textContent=lesson.content_markdown;
+      const content=renderLessonMarkdown(lesson.content_markdown);
+      content.classList.add("lesson-content");
       const label=document.createElement("label");
       label.className="lesson-complete-label";
       const checkbox=document.createElement("input");
