@@ -273,6 +273,39 @@ async function handleDiagnosticStkQuery(request, env, origin) {
   }, 200, origin);
 }
 
+
+async function handleLearnerAccess(request, env, origin) {
+  if (!env.DB) return json({ error: "Learner database is not configured." }, 503, origin);
+  let input;
+  try { input = await request.json(); } catch {
+    return json({ error: "Request body must be valid JSON." }, 400, origin);
+  }
+
+  const phone = normalizePhone(input.phone);
+  const receipt = String(input.receipt || "").trim().toUpperCase();
+  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt)) {
+    return json({ error: "Enter the phone number used for payment and a valid M-Pesa receipt." }, 400, origin);
+  }
+
+  const enrollment = await env.DB.prepare(
+    "SELECT e.course_name, e.status, e.content_status, e.created_at FROM course_enrollments e INNER JOIN payment_orders p ON p.order_id = e.order_id WHERE p.phone = ? AND p.mpesa_receipt = ? AND p.status = 'paid' AND e.status = 'active' LIMIT 1"
+  ).bind(phone, receipt).first();
+
+  if (!enrollment) {
+    return json({ error: "We could not match that phone number and M-Pesa receipt to an active enrolment. Check the details or contact support." }, 404, origin);
+  }
+
+  return json({
+    learner: { phone },
+    enrollment: {
+      courseName: enrollment.course_name,
+      status: enrollment.status,
+      contentStatus: enrollment.content_status,
+      enrolledAt: enrollment.created_at
+    }
+  }, 200, origin);
+}
+
 async function handleOrderStatus(request, env, origin) {
   if (!env.DB) return json({ error: "Payment database is not configured." }, 503, origin);
   const url = new URL(request.url);
@@ -316,7 +349,7 @@ export default {
     if (url.pathname === "/api/admin/stk-query" && request.method === "GET") {
       return handleDiagnosticStkQuery(request, env, origin);
     }
-    if (url.pathname === "/api/order-status" && request.method === "GET") {
+    if (url.pathname === "/api/learner-access" && request.method === "POST") {\n      return handleLearnerAccess(request, env, origin);\n    }\n    if (url.pathname === "/api/order-status" && request.method === "GET") {
       return handleOrderStatus(request, env, origin);
     }
     return json({ error: "Not found." }, 404, origin);
