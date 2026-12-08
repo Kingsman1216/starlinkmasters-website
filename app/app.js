@@ -1,210 +1,217 @@
-const products=[{name:"AI & Web Development",type:"Flagship course",desc:"A practical introduction to artificial intelligence concepts and building for the web. Ask about the current course intake and learning format.",cta:"Enquire about enrolment"},{name:"Computer Literacy",type:"Digital skills",desc:"Build confidence with everyday computer use, files, internet tools and essential productivity skills.",cta:"Enquire about classes"},{name:"Excel for Work & Business",type:"Productivity",desc:"Learn spreadsheet skills for organising information, calculations, reporting and everyday business tasks.",cta:"Request course details"},{name:"Data Analysis Foundations",type:"Professional skills",desc:"Explore practical data handling and analysis workflows using common tools and structured exercises.",cta:"Request course details"},{name:"Digital Learning Resources",type:"Coming soon",desc:"Downloadable study notes, templates and guided practice materials are being prepared for the store.",cta:"Join the interest list"}];
-const grid=document.querySelector("#products"),search=document.querySelector("#search");
-function render(q=""){const items=products.filter(p=>(p.name+" "+p.type+" "+p.desc).toLowerCase().includes(q.toLowerCase()));grid.innerHTML=items.length?items.map(p=>{const purchasable=["AI & Web Development","Computer Literacy","Excel for Work & Business","Data Analysis Foundations"].includes(p.name);const msg=encodeURIComponent("Hello STARLINK MASTERS. I would like details about: "+p.name+". Please share the enrolment process, price and next steps.");return '<article class="product"><span class="tag">'+p.type+'</span><h3>'+p.name+'</h3><p>'+p.desc+'</p>'+(purchasable?'<button type="button" data-course="'+p.name+'">Enrol / pay online</button>':'<button type="button" data-link="https://wa.me/254718905020?text='+msg+'">'+p.cta+'</button>')+'</article>'}).join(""):'<p>No matching learning options. Try another search.';grid.querySelectorAll("button[data-link]").forEach(b=>b.addEventListener("click",()=>window.open(b.dataset.link,"_blank","noopener")));grid.querySelectorAll("button[data-course]").forEach(b=>b.addEventListener("click",()=>{const select=document.querySelector("#course");select.value=b.dataset.course;history.replaceState(null,"", "?course="+encodeURIComponent(b.dataset.course)+"#mpesa-checkout");document.querySelector("#mpesa-checkout").scrollIntoView({behavior:"smooth"});select.focus()}))}
-search.addEventListener("input",e=>render(e.target.value));render();document.querySelector("#year").textContent=new Date().getFullYear();
-document.querySelector("#copyTill").addEventListener("click",async()=>{try{await navigator.clipboard.writeText("9444009");document.querySelector("#copyTill").textContent="Copied"}catch{document.querySelector("#copyTill").textContent="Till: 9444009"}});
-const checkoutForm=document.querySelector("#checkoutForm"),checkoutButton=document.querySelector("#checkoutButton"),checkoutResult=document.querySelector("#checkoutResult");
 const API_BASE="https://starlink-masters-api.oderajo.workers.dev";
-const requestedCourse=new URLSearchParams(window.location.search).get("course");
-if(requestedCourse&&Array.from(document.querySelector("#course").options).some(option=>option.value===requestedCourse)){
-  document.querySelector("#course").value=requestedCourse;
-}
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function showResult(message,kind=""){checkoutResult.className="checkout-result"+(kind?" "+kind:"");checkoutResult.textContent=message}
-checkoutForm.addEventListener("submit",async event=>{event.preventDefault();if(!checkoutForm.reportValidity())return;checkoutButton.disabled=true;checkoutButton.textContent="Sending request…";showResult("Contacting the STARLINK MASTERS M-Pesa API…");
-const phone=checkoutForm.phone.value.trim(),amount=Number(checkoutForm.amount.value),course=checkoutForm.course.value;
-try{
-const response=await fetch(API_BASE+"/api/stk-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,amount,course})});
-const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||"The STK Push request could not be created.");
-showResult("STK Push request accepted. Order: "+data.orderId+". Checking payment status…","info");
-let latest=null;
-for(let attempt=0;attempt<30;attempt++){
-await sleep(2000);
-const statusResponse=await fetch(API_BASE+"/api/order-status?orderId="+encodeURIComponent(data.orderId)+"&phone="+encodeURIComponent(phone));
-const statusData=await statusResponse.json();if(!statusResponse.ok)throw new Error(statusData.error||"Could not retrieve the order status.");
-latest=statusData.order;
-if(["paid","failed","review","request_failed"].includes(latest.status))break;
-}
-if(!latest){showResult("Order created: "+data.orderId+". The status check did not return an order. Contact support with this order ID.","warning");return}
-if(latest.status==="paid"){showResult("Payment confirmed. M-Pesa receipt: "+(latest.mpesa_receipt||"not supplied")+"","success")}
-else if(latest.status==="failed"){showResult("M-Pesa payment failed: "+(latest.result_desc||"Safaricom did not complete the request.")+" Order: "+data.orderId,"error")}
-else if(latest.status==="review"){showResult("Payment needs manual review. Do not treat it as paid. Order: "+data.orderId,"warning")}
-else if(latest.status==="request_failed"){showResult("The STK request failed: "+(latest.result_desc||"Unknown request error")+". Order: "+data.orderId,"error")}
-else{showResult("The order is still pending. Save this order ID and check again later: "+data.orderId,"info")}
-}catch(error){showResult(error.message||"An unexpected checkout error occurred.","error")}
-finally{checkoutButton.disabled=false;checkoutButton.textContent="Send M-Pesa STK Push"}
-});
-let deferredPrompt;const installBtn=document.querySelector("#installBtn");window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;installBtn.classList.remove("hidden")});installBtn.addEventListener("click",async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.classList.add("hidden")});if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
-
-const learnerForm=document.querySelector("#learnerForm");
-const learnerButton=document.querySelector("#learnerButton");
-const learnerResult=document.querySelector("#learnerResult");
-function showLearnerResult(message,kind=""){learnerResult.className="portal-result"+(kind?" "+kind:"");learnerResult.textContent=message}
-function renderLessonMarkdown(markdown){
-  const container=document.createElement("div");
-  container.className="lesson-rich-content";
-  const lines=String(markdown||"").replace(/\r/g,"").split("\n");
-  let list=null;
-  let listType="";
-  const closeList=()=>{if(list){container.append(list);list=null;listType=""}};
-  const addInline=(parent,value)=>{
-    const pattern=/\*\*(.+?)\*\*|`([^`]+)`/g;
-    let last=0,match;
-    while((match=pattern.exec(value))!==null){
-      parent.append(document.createTextNode(value.slice(last,match.index)));
-      const node=document.createElement(match[1]?"strong":"code");
-      node.textContent=match[1]||match[2];
-      parent.append(node);
-      last=pattern.lastIndex;
-    }
-    parent.append(document.createTextNode(value.slice(last)));
-  };
-  for(const raw of lines){
-    const line=raw.trim();
-    if(!line){closeList();continue}
-    const heading=line.match(/^(#{1,3})\s+(.+)$/);
-    const bullet=line.match(/^[-*]\s+(.+)$/);
-    const numbered=line.match(/^\d+[.)]\s+(.+)$/);
-    if(heading){
-      closeList();
-      const h=document.createElement("h"+Math.min(6,Number(heading[1].length)+3));
-      addInline(h,heading[2]);container.append(h);
-    }else if(bullet||numbered){
-      const type=bullet?"ul":"ol";
-      if(!list||listType!==type){closeList();list=document.createElement(type);listType=type}
-      const li=document.createElement("li");addInline(li,(bullet||numbered)[1]);list.append(li);
-    }else{
-      closeList();
-      const p=document.createElement("p");addInline(p,line);container.append(p);
-    }
-  }
-  closeList();
-  return container;
-}
-function renderLearnerDashboard(data, phone, receipt){
-  learnerResult.className="portal-result success";
-  learnerResult.replaceChildren();
-  const title=document.createElement("h3");
-  title.textContent="Your learning dashboard";
-  const summary=document.createElement("p");
-  const courses=Array.isArray(data.enrollments)?data.enrollments:[];
-  summary.textContent="Verified learner: "+data.learner.phone+" • "+courses.length+" active course"+(courses.length===1?"":"s");
-  const list=document.createElement("div");
-  list.className="learner-course-list";
-  courses.forEach(course=>{
-    const card=document.createElement("article");
-    card.className="learner-course";
-    const heading=document.createElement("h4");
-    heading.textContent=course.courseName;
-    const status=document.createElement("p");
-    status.className="course-status";
-    status.textContent="Enrolment: "+course.status;
-    const lesson=document.createElement("p");
-    lesson.className="lesson-status";
-    lesson.textContent=course.contentStatus==="pending_materials"
-      ?"Lessons are being prepared. Your enrolment is active; course content will appear here when published."
-      :"Your enrolment is active. Lesson access will be enabled when the course content is published.";
-    const label=document.createElement("span");
-    label.className="locked-label";
-    label.textContent="Lessons not yet published";
-    const openButton=document.createElement("button");
-    openButton.type="button";
-    openButton.className="open-course-button";
-    openButton.textContent="Open course";
-    openButton.addEventListener("click",()=>openCourseLessons(course.courseName,card,phone,receipt,openButton));
-    card.append(heading,status,lesson,label,openButton);
-    list.append(card);
+const COURSE_NAMES=["AI & Web Development","Computer Literacy","Excel for Work & Business","Data Analysis Foundations"];
+const products=[
+{name:"AI & Web Development",type:"Flagship programme",desc:"Build websites, understand modern AI tools and develop practical front-end and web publishing skills.",meta:"Web • AI • Programming"},
+{name:"Computer Literacy",type:"Digital foundations",desc:"Develop confidence using computers, managing files, working online and completing everyday digital tasks.",meta:"Computer skills • Internet • Safety"},
+{name:"Excel for Work & Business",type:"Workplace productivity",desc:"Use spreadsheets, formulas, functions, charts and practical business reports to make better decisions.",meta:"Spreadsheets • Formulas • Reporting"},
+{name:"Data Analysis Foundations",type:"Professional skills",desc:"Learn to prepare, explore, interpret and communicate data through structured practical exercises.",meta:"Data • Analysis • Visualisation"}
+];
+const $=selector=>document.querySelector(selector);
+const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node};
+const grid=$("#products"),search=$("#search");
+function renderProducts(query=""){
+  grid.replaceChildren();
+  const matches=products.filter(item=>(item.name+" "+item.type+" "+item.desc).toLowerCase().includes(query.toLowerCase()));
+  if(!matches.length){grid.append(make("p","empty-state","No matching courses. Try another search."));return}
+  matches.forEach((item,index)=>{
+    const card=make("article","product-card");
+    const top=make("div","product-top");
+    top.append(make("span","course-index",String(index+1).padStart(2,"0")),make("span","tag",item.type));
+    card.append(top,make("h3","",item.name),make("p","product-description",item.desc),make("p","product-meta",item.meta));
+    const action=make("button","product-button","View enrolment options");
+    action.type="button";
+    action.addEventListener("click",()=>{
+      $("#course").value=item.name;
+      history.replaceState(null,"","?course="+encodeURIComponent(item.name)+"#mpesa-checkout");
+      $("#mpesa-checkout").scrollIntoView({behavior:"smooth"});
+      $("#course").focus();
+    });
+    card.append(action);grid.append(card);
   });
-  learnerResult.append(title,summary,list);
 }
-async function openCourseLessons(courseName,card,phone,receipt,button){
-  const existing=card.querySelector(".course-lessons");
-  if(existing){existing.remove();button.textContent="Open course";return}
-  button.disabled=true;
-  button.textContent="Loading lessons…";
+search.addEventListener("input",event=>renderProducts(event.target.value));
+renderProducts();
+$("#year").textContent=new Date().getFullYear();
+
+$("#copyTill").addEventListener("click",async()=>{
+  const button=$("#copyTill");
+  try{await navigator.clipboard.writeText("9444009");button.textContent="Copied to clipboard"}
+  catch{button.textContent="Till number: 9444009"}
+  window.setTimeout(()=>button.textContent="Copy Till number",2200);
+});
+
+const checkoutForm=$("#checkoutForm"),checkoutButton=$("#checkoutButton"),checkoutResult=$("#checkoutResult");
+const requestedCourse=new URLSearchParams(location.search).get("course");
+if(COURSE_NAMES.includes(requestedCourse))$("#course").value=requestedCourse;
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function showCheckout(message,kind=""){checkoutResult.className="checkout-result"+(kind?" "+kind:"");checkoutResult.textContent=message}
+checkoutForm.addEventListener("submit",async event=>{
+  event.preventDefault();if(!checkoutForm.reportValidity())return;
+  checkoutButton.disabled=true;checkoutButton.textContent="Sending request…";
+  showCheckout("Contacting the STARLINK MASTERS M-Pesa service…","info");
+  const phone=checkoutForm.phone.value.trim(),amount=Number(checkoutForm.amount.value),course=checkoutForm.course.value;
   try{
-    const response=await fetch(API_BASE+"/api/course-lessons",{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({phone,receipt,courseName})
-    });
+    const response=await fetch(API_BASE+"/api/stk-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,amount,course})});
     const data=await response.json();
-    if(!response.ok)throw new Error(data.error||"Could not load course lessons.");
-    card.querySelector(".lesson-status")?.remove();
-    card.querySelector(".locked-label")?.remove();
-    const panel=document.createElement("section");
-    panel.className="course-lessons";
-    const heading=document.createElement("h5");
-    heading.textContent="Course lessons";
-    panel.append(heading);
-    if(!data.lessons.length){
-      const empty=document.createElement("p");
-      empty.textContent="No lessons have been published for this course yet. Your enrolment remains active.";
-      panel.append(empty);
+    if(!response.ok||!data.success)throw new Error(data.error||"The STK Push request could not be created.");
+    showCheckout("STK Push request accepted. Order reference: "+data.orderId+". Checking payment status…","info");
+    let latest=null;
+    for(let attempt=0;attempt<30;attempt++){
+      await sleep(2000);
+      const statusResponse=await fetch(API_BASE+"/api/order-status?orderId="+encodeURIComponent(data.orderId)+"&phone="+encodeURIComponent(phone));
+      const statusData=await statusResponse.json();
+      if(!statusResponse.ok)throw new Error(statusData.error||"Could not retrieve the order status.");
+      latest=statusData.order;
+      if(["paid","failed","review","request_failed"].includes(latest.status))break;
     }
-    data.lessons.forEach(lesson=>{
-      const item=document.createElement("article");
-      item.className="course-lesson";
-      const title=document.createElement("h6");
-      title.textContent=lesson.lesson_order+". "+lesson.lesson_title;
-      const module=document.createElement("p");
-      module.className="lesson-module";
-      module.textContent=lesson.module_title;
-      const content=renderLessonMarkdown(lesson.content_markdown);
-      content.classList.add("lesson-content");
-      const label=document.createElement("label");
-      label.className="lesson-complete-label";
-      const checkbox=document.createElement("input");
-      checkbox.type="checkbox";
-      checkbox.checked=Number(lesson.completed)===1;
-      const labelText=document.createElement("span");
-      labelText.textContent="Mark lesson as complete";
-      checkbox.addEventListener("change",async()=>{
-        checkbox.disabled=true;
-        try{
-          const progressResponse=await fetch(API_BASE+"/api/lesson-progress",{
-            method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({phone,receipt,courseName,lessonId:lesson.lesson_id,completed:checkbox.checked})
-          });
-          const progressData=await progressResponse.json();
-          if(!progressResponse.ok)throw new Error(progressData.error||"Progress could not be saved.");
-          lesson.completed=checkbox.checked?1:0;
-        }catch(error){
-          checkbox.checked=!checkbox.checked;
-          window.alert(error.message||"Progress could not be saved.");
-        }finally{checkbox.disabled=false}
-      });
-      label.append(checkbox,labelText);
-      item.append(module,title,content,label);
-      panel.append(item);
+    if(!latest){showCheckout("Order created: "+data.orderId+". Save this reference and contact support if payment status remains unavailable.","warning");return}
+    if(latest.status==="paid")showCheckout("Payment confirmed. M-Pesa receipt: "+(latest.mpesa_receipt||"not supplied")+". Verify your purchase in the learner portal.","success");
+    else if(latest.status==="failed")showCheckout("M-Pesa payment failed: "+(latest.result_desc||"Safaricom did not complete the request.")+" Order: "+data.orderId,"error");
+    else if(latest.status==="review")showCheckout("Payment needs manual review. Do not treat it as paid. Order: "+data.orderId,"warning");
+    else if(latest.status==="request_failed")showCheckout("The STK request failed: "+(latest.result_desc||"Unknown request error")+". Order: "+data.orderId,"error");
+    else showCheckout("The order is still pending. Save this order reference and check again later: "+data.orderId,"info");
+  }catch(error){showCheckout(error.message||"An unexpected checkout error occurred.","error")}
+  finally{checkoutButton.disabled=false;checkoutButton.textContent="Send M-Pesa STK Push"}
+});
+
+let deferredPrompt;
+const installButton=$("#installBtn");
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredPrompt=event;installButton.classList.remove("hidden")});
+installButton.addEventListener("click",async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installButton.classList.add("hidden");
+});
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+const learnerForm=$("#learnerForm"),learnerButton=$("#learnerButton"),learnerResult=$("#learnerResult"),dashboard=$("#learnerDashboard");
+function showLearnerMessage(message,kind=""){learnerResult.className="portal-result"+(kind?" "+kind:"");learnerResult.textContent=message}
+function inlineMarkdown(parent,value){
+  const pattern=/\*\*(.+?)\*\*|`([^`]+)`/g;let last=0,match;
+  while((match=pattern.exec(value))!==null){
+    parent.append(document.createTextNode(value.slice(last,match.index)));
+    const element=make(match[1]?"strong":"code","",match[1]||match[2]);parent.append(element);last=pattern.lastIndex;
+  }
+  parent.append(document.createTextNode(value.slice(last)));
+}
+function renderMarkdown(markdown){
+  const root=make("div","lesson-rich-content"),lines=String(markdown||"").replace(/\r/g,"").split("\n");
+  let list=null,listType="";
+  const closeList=()=>{if(list){root.append(list);list=null;listType=""}};
+  lines.forEach(raw=>{
+    const line=raw.trim();if(!line){closeList();return}
+    const heading=line.match(/^(#{1,3})\s+(.+)$/),bullet=line.match(/^[-*]\s+(.+)$/),numbered=line.match(/^\d+[.)]\s+(.+)$/);
+    if(heading){closeList();const h=make("h"+(Number(heading[1].length)+2));inlineMarkdown(h,heading[2]);root.append(h)}
+    else if(bullet||numbered){
+      const type=bullet?"ul":"ol";if(!list||listType!==type){closeList();list=make(type);listType=type}
+      const li=make("li");inlineMarkdown(li,(bullet||numbered)[1]);list.append(li);
+    }else{closeList();const p=make("p");inlineMarkdown(p,line);root.append(p)}
+  });
+  closeList();return root;
+}
+function progressFor(lessons){return lessons.length?Math.round(lessons.filter(item=>Number(item.completed)===1).length/lessons.length*100):0}
+function updateCourseProgress(card,lessons){
+  const percent=progressFor(lessons);
+  const bar=card.querySelector(".progress-fill"),value=card.querySelector(".progress-value"),label=card.querySelector(".progress-caption");
+  if(bar)bar.style.width=percent+"%";if(value)value.textContent=percent+"%";if(label)label.textContent=lessons.filter(item=>Number(item.completed)===1).length+" of "+lessons.length+" lessons completed";
+}
+function renderLearnerDashboard(data,phone,receipt){
+  dashboard.replaceChildren();dashboard.classList.remove("hidden");learnerResult.classList.add("hidden");
+  const courses=Array.isArray(data.enrollments)?data.enrollments:[];
+  const head=make("div","dashboard-welcome");
+  const welcome=make("div");
+  welcome.append(make("div","eyebrow","YOUR LEARNING SPACE"),make("h2","","Welcome back"),make("p","", "Verified learner • "+data.learner.phone));
+  head.append(welcome,make("span","active-count",courses.length+" active course"+(courses.length===1?"":"s")));
+  dashboard.append(head);
+  if(!courses.length){dashboard.append(make("p","empty-state","No active course enrolments were found for this payment."));return}
+  const courseGrid=make("div","learner-course-grid");
+  courses.forEach((course,index)=>{
+    const card=make("article","learner-course-card");
+    const cardTop=make("div","learner-card-top");
+    cardTop.append(make("span","course-index",String(index+1).padStart(2,"0")),make("span","status-pill","Enrolment active"));
+    card.append(cardTop,make("h3","",course.courseName),make("p","course-card-subtitle",course.courseName==="AI & Web Development"?"Build, practise and publish for the web.":course.courseName==="Computer Literacy"?"Develop confident everyday digital skills.":course.courseName==="Excel for Work & Business"?"Turn spreadsheet data into useful decisions.":"Learn to prepare and communicate data."));
+    const progress=make("div","progress-block");
+    const row=make("div","progress-row");row.append(make("span","progress-caption","Loading course progress…"),make("strong","progress-value","—"));
+    const track=make("div","progress-track");track.append(make("span","progress-fill"));
+    progress.append(row,track);card.append(progress);
+    const button=make("button","open-course-button","Open learning space");button.type="button";
+    button.addEventListener("click",()=>openCourse(course,card,phone,receipt,button));
+    card.append(button);courseGrid.append(card);
+  });
+  dashboard.append(courseGrid);
+}
+async function openCourse(course,card,phone,receipt,button){
+  const existing=card.querySelector(".course-workspace");
+  if(existing){existing.remove();button.textContent="Open learning space";return}
+  button.disabled=true;button.textContent="Loading course…";
+  try{
+    const response=await fetch(API_BASE+"/api/course-lessons",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,receipt,courseName:course.courseName})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load course lessons.");
+    const lessons=Array.isArray(data.lessons)?data.lessons:[];
+    updateCourseProgress(card,lessons);
+    const workspace=make("section","course-workspace");
+    const workspaceHead=make("div","workspace-heading");
+    workspaceHead.append(make("div","eyebrow","COURSE CONTENT"),make("h3","",course.courseName),make("p","",lessons.length+" published lesson"+(lessons.length===1?"":"s")+" • Your progress is saved as you complete lessons."));
+    workspace.append(workspaceHead);
+    if(!lessons.length){workspace.append(make("div","empty-state","Your enrolment is active. Course lessons are being prepared and will appear here when published."));card.append(workspace);button.textContent="Close learning space";return}
+    const groups=[];
+    lessons.forEach((lesson,index)=>{
+      let group=groups.find(item=>item.title===lesson.module_title);
+      if(!group){group={title:lesson.module_title,lessons:[]};groups.push(group)}
+      group.lessons.push({...lesson,_index:index});
     });
-    card.append(panel);
-    button.textContent="Close lessons";
-  }catch(error){
-    window.alert(error.message||"Unable to load lessons.");
-    button.textContent="Open course";
-  }finally{button.disabled=false}
+    const layout=make("div","lesson-layout"),sidebar=make("aside","lesson-sidebar"),main=make("article","lesson-main");
+    sidebar.append(make("h4","","Course curriculum"));
+    const lessonButtons=[];
+    const selectLesson=index=>{
+      const lesson=lessons[index];lessonButtons.forEach((item,i)=>{item.classList.toggle("selected",i===index);item.setAttribute("aria-current",i===index?"step":"false")});
+      main.replaceChildren();
+      const top=make("div","lesson-main-top");
+      top.append(make("span","lesson-kicker",lesson.module_title),make("span","lesson-counter","Lesson "+(index+1)+" of "+lessons.length));
+      main.append(top,make("h2","",lesson.lesson_title));
+      const content=renderMarkdown(lesson.content_markdown);content.classList.add("lesson-body");main.append(content);
+      const completeRow=make("div","lesson-complete-row");
+      const completeLabel=make("label","complete-control");
+      const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=Number(lesson.completed)===1;
+      completeLabel.append(checkbox,make("span","","I have completed this lesson"));
+      const saveState=make("span","save-state",checkbox.checked?"Progress saved":"Not yet completed");
+      checkbox.addEventListener("change",async()=>{
+        checkbox.disabled=true;saveState.textContent="Saving progress…";
+        try{
+          const result=await fetch(API_BASE+"/api/lesson-progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,receipt,courseName:course.courseName,lessonId:lesson.lesson_id,completed:checkbox.checked})});
+          const payload=await result.json();if(!result.ok)throw new Error(payload.error||"Progress could not be saved.");
+          lesson.completed=checkbox.checked?1:0;saveState.textContent="Progress saved";updateCourseProgress(card,lessons);
+        }catch(error){checkbox.checked=!checkbox.checked;saveState.textContent="Could not save";window.alert(error.message||"Progress could not be saved.")}
+        finally{checkbox.disabled=false}
+      });
+      completeRow.append(completeLabel,saveState);main.append(completeRow);
+      const nav=make("div","lesson-navigation");
+      const previous=make("button","secondary-button","← Previous lesson");previous.type="button";previous.disabled=index===0;previous.addEventListener("click",()=>selectLesson(index-1));
+      const next=make("button","primary-button",index===lessons.length-1?"Back to course top":"Next lesson →");next.type="button";next.addEventListener("click",()=>{if(index<lessons.length-1){selectLesson(index+1);main.scrollIntoView({behavior:"smooth",block:"start"})}else{workspace.scrollIntoView({behavior:"smooth",block:"start"})}});
+      nav.append(previous,next);main.append(nav);
+    };
+    groups.forEach(group=>{
+      const module=make("div","module-group");module.append(make("h5","",group.title));
+      group.lessons.forEach(lesson=>{
+        const item=make("button","lesson-nav-item");
+        item.type="button";item.append(make("span","lesson-nav-number",String(lesson._index+1).padStart(2,"0")),make("span","lesson-nav-title",lesson.lesson_title));
+        if(Number(lesson.completed)===1)item.append(make("span","lesson-done","✓"));
+        item.addEventListener("click",()=>selectLesson(lesson._index));lessonButtons[lesson._index]=item;module.append(item);
+      });
+      sidebar.append(module);
+    });
+    layout.append(sidebar,main);workspace.append(layout);card.append(workspace);selectLesson(0);button.textContent="Close learning space";
+  }catch(error){window.alert(error.message||"Unable to load course lessons.");button.textContent="Open learning space"}
+  finally{button.disabled=false}
 }
 learnerForm.addEventListener("submit",async event=>{
-  event.preventDefault();
-  if(!learnerForm.reportValidity())return;
-  learnerButton.disabled=true;
-  learnerButton.textContent="Verifying purchase…";
-  showLearnerResult("Checking your payment and enrolments…","info");
-  const phone=learnerForm.phone.value.trim();
-  const receipt=learnerForm.receipt.value.trim().toUpperCase();
+  event.preventDefault();if(!learnerForm.reportValidity())return;
+  learnerButton.disabled=true;learnerButton.textContent="Verifying purchase…";
+  showLearnerMessage("Checking your payment and active enrolments…","info");dashboard.classList.add("hidden");
+  const phone=learnerForm.phone.value.trim(),receipt=learnerForm.receipt.value.trim().toUpperCase();
   try{
-    const response=await fetch(API_BASE+"/api/learner-access",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({phone,receipt})
-    });
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error||"We could not verify this purchase.");
+    const response=await fetch(API_BASE+"/api/learner-access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,receipt})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"We could not verify this purchase.");
     renderLearnerDashboard(data,phone,receipt);
-  }catch(error){
-    showLearnerResult(error.message||"An unexpected verification error occurred.","error");
-  }finally{
-    learnerButton.disabled=false;
-    learnerButton.textContent="Verify and view my courses";
-  }
+  }catch(error){showLearnerMessage(error.message||"An unexpected verification error occurred.","error")}
+  finally{learnerButton.disabled=false;learnerButton.textContent="Verify and access my courses"}
 });
