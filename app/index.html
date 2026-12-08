@@ -3,55 +3,124 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#082b59">
-  <meta name="description" content="Learn practical digital skills with STARLINK MASTERS Academy. Access your courses, lessons and learning progress securely.">
+  <meta name="theme-color" content="#071d3b">
+  <meta name="description" content="Build practical digital skills with STARLINK MASTERS Academy. Learn AI, web development, computer literacy, data analysis and Excel.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
-  <title>STARLINK MASTERS Academy | Learner Portal</title>
+  <title>STARLINK MASTERS Academy | Learn. Build. Grow.</title>
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="../" aria-label="STARLINK MASTERS home"><span class="brand-mark">SM</span><span>STARLINK <b>MASTERS</b><small>ACADEMY • LEARNER PORTAL</small></span></a>
-  <nav class="topnav" aria-label="Main navigation"><a href="#courses">Courses</a><a href="#learner-portal">My learning</a><a href="#mpesa-checkout">Enrol</a></nav>
-  <div class="top-actions"><button id="installBtn" class="install hidden" type="button">Install app</button><a class="help-link" href="https://wa.me/254718905020?text=Hello%20STARLINK%20MASTERS%20Academy%2C%20I%20need%20learning%20support.">Get help</a></div>
+  <a class="brand" href="../" aria-label="STARLINK MASTERS home">
+    <span class="brand-mark">SM<span>✦</span></span>
+    <span class="brand-copy"><strong>STARLINK MASTERS</strong><small>ACADEMY <i></i> LEARNER PORTAL</small></span>
+  </a>
+  <nav class="topnav" aria-label="Main navigation">
+    <a href="#courses">Explore courses</a><a href="#learner-portal">My learning</a><a href="#mpesa-checkout">Enrolment</a>
+  </nav>
+  <div class="top-actions"><a class="help-link" href="https://wa.me/254718905020?text=Hello%20STARLINK%20MASTERS%20Academy%2C%20I%20need%20learning%20support."><span>?</span> Get help</a><button id="installBtn" class="install hidden" type="button">Install app</button></div>
 </header>
 <main>
   <section class="hero">
-    <div class="hero-copy"><div class="eyebrow">STARLINK MASTERS ACADEMY</div><h1>Build skills.<br><span>Put them to work.</span></h1><p>Practical, self-paced digital learning designed to help you develop confidence, solve real problems and create useful work.</p><div class="hero-pills"><span>Learn at your pace</span><span>Practical activities</span><span>Kenya-wide access</span></div></div>
-    <aside class="hero-aside"><div class="hero-aside-icon">✦</div><p class="aside-kicker">YOUR NEXT SKILL STARTS HERE</p><h2>Learn something useful today.</h2><p>Sign in to continue your courses and keep track of your progress.</p><a href="#learner-portal" class="text-link">Go to learner portal →</a></aside>
+    <div class="hero-orb hero-orb-one"></div><div class="hero-orb hero-orb-two"></div>
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <div class="hero-kicker"><span class="kicker-line"></span> STARLINK MASTERS ACADEMY <span class="kicker-pill">SKILLS FOR THE REAL WORLD</span></div>
+        <h1>Learn a skill.<br><em>Change what’s possible.</em></h1>
+        <p class="hero-lead">Practical digital skills for work, business and everyday life. Learn at your own pace, practise with purpose and turn knowledge into results.</p>
+        <div class="hero-actions"><a class="hero-primary" href="#courses">Explore our courses <span>↗</span></a><a class="hero-secondary" href="#learner-portal"><span class="play-mark">▶</span> Continue learning</a></div>
+        <div class="hero-proof"><div class="proof-avatars"><span>AI</span><span>IT</span><span>EX</span></div><p><strong>Practical learning, built for you.</strong><br>Flexible lessons. Useful skills. Real progress.</p></div>
+      </div>
+      <div class="hero-visual" aria-label="Illustration of a learner dashboard">
+        <div class="visual-glow"></div>
+        <div class="visual-topline"><span><i></i> YOUR LEARNING SPACE</span><span class="visual-dots">•••</span></div>
+        <div class="visual-window">
+          <div class="visual-sidebar"><b class="mini-logo">SM</b><i class="side-active"></i><i></i><i></i><i></i></div>
+          <div class="visual-content">
+            <div class="visual-welcome">GOOD TO SEE YOU AGAIN</div><h3>Keep your momentum.</h3><p>Your next breakthrough starts with one lesson.</p>
+            <div class="visual-course">
+              <div class="visual-course-art"><span>&lt;/&gt;</span><i></i></div>
+              <div class="visual-course-info"><small>FEATURED COURSE</small><strong>AI & Web Development</strong><div class="visual-progress"><i></i></div><small>YOUR SKILLS ARE GROWING <b>68%</b></small></div>
+            </div>
+            <div class="visual-stats"><div><small>LEARNING PATHS</small><strong>04</strong></div><div><small>LEARN AT</small><strong>Your pace</strong></div></div>
+          </div>
+        </div>
+        <div class="floating-note"><span>✦</span><div><strong>Learn by doing</strong><small>Build skills that matter</small></div></div>
+      </div>
+    </div>
+    <div class="hero-bottom"><span>01 / LEARN WITH PURPOSE</span><span>AI &nbsp; • &nbsp; DIGITAL SKILLS &nbsp; • &nbsp; DATA &nbsp; • &nbsp; PRODUCTIVITY</span><span>KENYA <b>↗</b></span></div>
   </section>
 
-  <section class="section-head" id="courses"><div><div class="eyebrow">ACADEMY CATALOGUE</div><h2>Explore our courses</h2><p>Choose a course to view enrolment options and start building practical skills.</p></div><div class="search-wrap"><label class="sr-only" for="search">Search courses</label><input id="search" type="search" placeholder="Search courses…" aria-label="Search courses"></div></section>
-  <section id="products" class="product-grid" aria-live="polite"></section>
+  <section class="intro-strip">
+    <div><span class="strip-number">01</span><p><strong>Learn at your pace</strong><small>Self-paced lessons that fit your schedule.</small></p></div>
+    <div><span class="strip-number">02</span><p><strong>Practise as you learn</strong><small>Build confidence through practical work.</small></p></div>
+    <div><span class="strip-number">03</span><p><strong>Skills you can use</strong><small>Apply what you learn in real situations.</small></p></div>
+  </section>
+
+  <section class="courses-section" id="courses">
+    <div class="section-heading">
+      <div><div class="section-eyebrow"><span>THE ACADEMY</span> / COURSE CATALOGUE</div><h2>Find your next <em>skill.</em></h2><p>Choose a learning path and start making progress today.</p></div>
+      <div class="course-tools"><label class="search-box"><span>⌕</span><input id="search" type="search" placeholder="Find a course..." aria-label="Search courses"></label><span class="course-count">04 LEARNING PATHS</span></div>
+    </div>
+    <section id="products" class="product-grid" aria-live="polite"></section>
+  </section>
 
   <section class="learner-section" id="learner-portal">
-    <div class="learner-heading"><div><div class="eyebrow">STUDENT SPACE</div><h2>Your learning dashboard</h2><p>Verify your purchase to access your enrolled courses and saved progress.</p></div><div class="secure-note"><span class="secure-dot"></span> Secure course access</div></div>
-    <div class="auth-card">
-      <div class="auth-icon">↗</div><div><h3>Welcome back, learner</h3><p>Enter the Safaricom number used to pay and the M-Pesa receipt from your confirmation message.</p></div>
-      <form id="learnerForm" class="auth-form">
-        <div class="field"><label for="learnerPhone">Payment phone number</label><input id="learnerPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712345678 or 254712345678" required></div>
-        <div class="field"><label for="learnerReceipt">M-Pesa receipt number</label><input id="learnerReceipt" name="receipt" type="text" autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="e.g. UL8BL5Z9GN" required></div>
-        <button id="learnerButton" class="primary-button" type="submit">Verify and access my courses</button>
-      </form>
-      <div id="learnerResult" class="portal-result" role="status" aria-live="polite">Your verified courses will appear here after verification.</div>
-      <p class="portal-note">This is receipt-based purchase verification, not an SMS one-time-password login. Keep your M-Pesa receipt private. Need help? <a href="https://wa.me/254718905020">Contact the Academy on WhatsApp</a>.</p>
+    <div class="learner-shell">
+      <div class="learner-intro">
+        <div class="section-eyebrow light"><span>YOUR PERSONAL SPACE</span> / LEARNER PORTAL</div>
+        <h2>Your learning.<br><em>Your progress.</em></h2>
+        <p>Pick up where you left off. Verify your enrolment to access your courses, lessons and saved progress.</p>
+        <div class="learner-points"><span><b>✓</b> Secure receipt verification</span><span><b>✓</b> Track lesson completion</span><span><b>✓</b> Learn on desktop or mobile</span></div>
+        <div class="learner-support">NEED A HAND? <a href="https://wa.me/254718905020">Talk to our support team ↗</a></div>
+      </div>
+      <div class="auth-card">
+        <div class="auth-card-head"><span class="auth-lock">⌑</span><span class="secure-label"><i></i> SECURE ACCESS</span></div>
+        <div class="auth-title"><small>WELCOME BACK</small><h3>Access your courses</h3><p>Use the details from your M-Pesa payment confirmation.</p></div>
+        <form id="learnerForm" class="auth-form">
+          <div class="field"><label for="learnerPhone">PAYMENT PHONE NUMBER</label><input id="learnerPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712 345 678" required></div>
+          <div class="field"><label for="learnerReceipt">M-PESA RECEIPT NUMBER</label><input id="learnerReceipt" name="receipt" type="text" autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="e.g. UL8BL5Z9GN" required></div>
+          <button id="learnerButton" class="primary-button" type="submit">Verify & open my learning space <span>→</span></button>
+        </form>
+        <div id="learnerResult" class="portal-result" role="status" aria-live="polite">Your enrolled courses will appear here after verification.</div>
+        <p class="portal-note">Receipt-based verification — no SMS password required. Keep your M-Pesa receipt private.</p>
+      </div>
+      <div id="learnerDashboard" class="learner-dashboard hidden" aria-live="polite"></div>
     </div>
-    <div id="learnerDashboard" class="learner-dashboard hidden" aria-live="polite"></div>
   </section>
 
-  <section class="checkout-section" id="mpesa-checkout">
-    <div class="checkout-copy"><div class="eyebrow">SIMPLE, SECURE ENROLMENT</div><h2>Ready to start learning?</h2><p>Choose your course and enter the agreed fee. An M-Pesa STK Push will be sent to your Safaricom phone.</p><div class="till-card"><div><small>STARLINK MASTERS BUY GOODS TILL</small><strong>9444009</strong></div><button id="copyTill" class="copy-btn" type="button">Copy Till number</button></div></div>
-    <div class="checkout-card"><h3>Course enrolment</h3><p>Use the agreed course amount. Sandbox payments do not activate course access.</p><form id="checkoutForm">
-      <div class="field"><label for="course">Course</label><select id="course" name="course" required><option value="" selected disabled>Choose a course</option><option value="AI & Web Development">AI & Web Development</option><option value="Computer Literacy">Computer Literacy</option><option value="Excel for Work & Business">Excel for Work & Business</option><option value="Data Analysis Foundations">Data Analysis Foundations</option></select></div>
-      <div class="field"><label for="phone">Safaricom phone number</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXX or 2547XXXXXXXX" required></div>
-      <div class="field"><label for="amount">Agreed amount (KSh)</label><input id="amount" name="amount" type="number" min="1" max="150000" step="1" placeholder="Enter agreed fee" required></div>
-      <button id="checkoutButton" class="primary-button" type="submit">Send M-Pesa STK Push</button>
-    </form><div id="checkoutResult" class="checkout-result" role="status" aria-live="polite">Payment status and your order reference will appear here.</div></div>
+  <section class="enrol-section" id="mpesa-checkout">
+    <div class="enrol-copy">
+      <div class="section-eyebrow"><span>START YOUR JOURNEY</span> / ENROLMENT</div>
+      <h2>Invest in a skill.<br><em>Put it to work.</em></h2>
+      <p>Select your course and enter the agreed fee. We’ll send an M-Pesa STK Push directly to your Safaricom phone.</p>
+      <div class="till-panel"><div class="till-symbol">M</div><div><small>PAY DIRECTLY TO OUR BUY GOODS TILL</small><strong>9444009</strong><span>STARLINK MASTERS ACADEMY</span></div><button id="copyTill" class="copy-btn" type="button" aria-label="Copy Till number">COPY</button></div>
+      <div class="payment-footnote"><span>◈</span> Use the agreed course amount. Keep your M-Pesa confirmation message.</div>
+    </div>
+    <div class="checkout-card">
+      <div class="checkout-card-head"><span>COURSE ENROLMENT</span><span class="step-chip">01 <i>/ 02</i></span></div>
+      <h3>Let’s get you started.</h3><p>Complete the details below to request payment.</p>
+      <form id="checkoutForm">
+        <div class="field"><label for="course">CHOOSE YOUR COURSE</label><select id="course" name="course" required><option value="" selected disabled>Select a learning path</option><option value="AI & Web Development">AI & Web Development</option><option value="Computer Literacy">Computer Literacy</option><option value="Data Analysis Foundations">Data Analysis Foundations</option><option value="Excel for Work & Business">Excel for Work & Business</option></select></div>
+        <div class="field"><label for="phone">SAFARICOM PHONE NUMBER</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" required></div>
+        <div class="field"><label for="amount">AGREED AMOUNT (KSH)</label><div class="amount-wrap"><span>KSh</span><input id="amount" name="amount" type="number" min="1" max="150000" step="1" placeholder="Enter agreed fee" required></div></div>
+        <button id="checkoutButton" class="primary-button" type="submit">Send M-Pesa payment request <span>→</span></button>
+      </form>
+      <div id="checkoutResult" class="checkout-result" role="status" aria-live="polite">Your payment status and order reference will appear here.</div>
+      <div class="checkout-secure"><span>▣</span> Secure payment request <i></i> Safaricom M-Pesa</div>
+    </div>
   </section>
-  <section class="steps"><div class="eyebrow">HOW IT WORKS</div><h2>From enrolment to achievement</h2><div class="step-grid"><article><b>01</b><h3>Choose your course</h3><p>Find a practical learning programme that matches your goals.</p></article><article><b>02</b><h3>Complete payment</h3><p>Pay using the agreed M-Pesa checkout or the Academy Buy Goods Till.</p></article><article><b>03</b><h3>Learn and practise</h3><p>Access published lessons, complete activities and track your progress.</p></article></div></section>
+
+  <section class="journey-section">
+    <div class="section-heading journey-heading"><div><div class="section-eyebrow"><span>THE PROCESS</span> / YOUR NEXT CHAPTER</div><h2>Simple steps.<br><em>Real progress.</em></h2></div><p>From choosing a course to putting new skills into practice, we make it straightforward.</p></div>
+    <div class="journey-grid"><article><span class="journey-index">01</span><div class="journey-icon">⌕</div><h3>Choose your path</h3><p>Explore our courses and select the skills that match your goals.</p><span class="journey-arrow">↗</span></article><article><span class="journey-index">02</span><div class="journey-icon">₭</div><h3>Complete enrolment</h3><p>Pay the agreed fee using M-Pesa and verify your purchase.</p><span class="journey-arrow">↗</span></article><article><span class="journey-index">03</span><div class="journey-icon">✦</div><h3>Learn and apply</h3><p>Work through lessons, practise and track your progress.</p><span class="journey-arrow">↗</span></article></div>
+  </section>
 </main>
-<footer><span>© <span id="year"></span> STARLINK MASTERS ACADEMY</span><span>Operated by MJONIS SERVICE PROVIDERS</span><a href="../">Main website</a></footer>
+<footer class="site-footer"><a class="footer-brand" href="../"><span class="brand-mark">SM<span>✦</span></span><span><strong>STARLINK MASTERS</strong><small>ACADEMY</small></span></a><p>Practical skills. Greater possibilities.</p><div><span>© <span id="year"></span> STARLINK MASTERS ACADEMY</span><span>OPERATED BY MJONIS SERVICE PROVIDERS</span><a href="../">MAIN WEBSITE ↗</a></div></footer>
 <script src="app.js" defer></script>
 </body>
 </html>
