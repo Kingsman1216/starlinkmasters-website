@@ -3,8 +3,6 @@
 -- DO NOT execute against the existing STARLINK MASTERS Academy database.
 -- SQLite / Cloudflare D1 compatible baseline.
 
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS tenants (
   tenant_id TEXT PRIMARY KEY,
   business_name TEXT NOT NULL,
