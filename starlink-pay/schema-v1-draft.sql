@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS merchant_accounts (
     CHECK (status IN ('pending', 'active', 'disabled', 'needs_review')),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id)
+  FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id),
+  UNIQUE (tenant_id, merchant_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_merchant_accounts_tenant
@@ -86,8 +87,9 @@ CREATE TABLE IF NOT EXISTS payment_transactions (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   paid_at TEXT,
   FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id),
-  FOREIGN KEY (merchant_id) REFERENCES merchant_accounts(merchant_id),
-  UNIQUE (merchant_id, external_reference)
+  FOREIGN KEY (tenant_id, merchant_id) REFERENCES merchant_accounts(tenant_id, merchant_id),
+  UNIQUE (merchant_id, external_reference),
+  UNIQUE (tenant_id, payment_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_payment_transactions_tenant_created
@@ -124,7 +126,7 @@ CREATE TABLE IF NOT EXISTS idempotency_records (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   expires_at TEXT,
   FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id),
-  FOREIGN KEY (payment_id) REFERENCES payment_transactions(payment_id),
+  FOREIGN KEY (tenant_id, payment_id) REFERENCES payment_transactions(tenant_id, payment_id),
   UNIQUE (tenant_id, idempotency_key)
 );
 
@@ -139,7 +141,8 @@ CREATE TABLE IF NOT EXISTS webhook_endpoints (
     CHECK (status IN ('active', 'disabled')),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id)
+  FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id),
+  UNIQUE (tenant_id, webhook_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_webhook_endpoints_tenant
@@ -160,9 +163,8 @@ CREATE TABLE IF NOT EXISTS webhook_deliveries (
     CHECK (status IN ('queued', 'delivered', 'retrying', 'failed')),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   delivered_at TEXT,
-  FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id),
-  FOREIGN KEY (webhook_id) REFERENCES webhook_endpoints(webhook_id),
-  FOREIGN KEY (payment_id) REFERENCES payment_transactions(payment_id)
+  FOREIGN KEY (tenant_id, webhook_id) REFERENCES webhook_endpoints(tenant_id, webhook_id),
+  FOREIGN KEY (tenant_id, payment_id) REFERENCES payment_transactions(tenant_id, payment_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_due
@@ -192,7 +194,7 @@ CREATE TABLE IF NOT EXISTS usage_events (
   payment_id TEXT,
   occurred_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id),
-  FOREIGN KEY (payment_id) REFERENCES payment_transactions(payment_id)
+  FOREIGN KEY (tenant_id, payment_id) REFERENCES payment_transactions(tenant_id, payment_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_usage_events_tenant_time
