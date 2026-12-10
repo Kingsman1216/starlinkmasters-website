@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#071d3b">
+<title>STARLINK MASTERS Academy | Certificate</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f8;color:#102747;font-family:Arial,Helvetica,sans-serif}.toolbar{max-width:1100px;margin:24px auto 14px;padding:0 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}.toolbar a,.toolbar button{border:0;border-radius:8px;padding:12px 16px;font-weight:700;text-decoration:none;cursor:pointer}.toolbar a{color:#153b68;background:#fff}.toolbar button{background:#0b2c55;color:#fff}.status{max-width:1100px;margin:0 auto 12px;padding:0 18px;color:#52657c;font-size:14px}.certificate{position:relative;max-width:1100px;min-height:760px;margin:0 auto 40px;padding:58px 72px;background:#fff;border:12px solid #0c2b52;outline:2px solid #c5a45b;outline-offset:-23px;box-shadow:0 18px 50px #10274720;text-align:center;overflow:hidden}.certificate:before,.certificate:after{content:"✦";position:absolute;color:#c5a45b;font-size:42px}.certificate:before{top:28px;left:38px}.certificate:after{right:38px;bottom:28px}.brand{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:20px}.brand img{width:66px;height:66px;object-fit:contain}.brand strong{display:block;font-size:22px;letter-spacing:2px;color:#0c2b52}.brand small{display:block;margin-top:5px;letter-spacing:3px;color:#b08a3c;font-size:11px;font-weight:700}.eyebrow{font-size:12px;letter-spacing:4px;color:#9b7835;font-weight:700;margin:18px 0}.certificate h1{font-family:Georgia,serif;font-size:48px;letter-spacing:2px;margin:16px 0;color:#0b2b52}.intro{font-size:18px;color:#5b6a7c;margin:18px 0}.learner{font-family:Georgia,serif;font-size:38px;color:#102e54;margin:16px 0 12px;border-bottom:1px solid #c5a45b;display:inline-block;min-width:55%;padding:0 20px 12px}.course-label{font-size:15px;color:#617087;margin:20px 0 8px}.course{font-size:27px;font-weight:700;color:#0b2b52;margin:0 auto;max-width:800px}.statement{max-width:760px;margin:22px auto;color:#596b80;font-size:15px;line-height:1.7}.meta{display:flex;justify-content:center;gap:60px;margin:34px auto 28px}.meta div{min-width:180px}.meta small{display:block;color:#8b98a8;font-size:10px;letter-spacing:2px;margin-bottom:8px}.meta strong{font-size:15px;color:#17385f}.bottom{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-top:36px}.signature{width:260px;border-top:1px solid #9cabbc;padding-top:10px;text-align:center;font-size:12px;color:#4c5f75}.signature strong{display:block;color:#17385f;font-size:13px;margin-bottom:4px}.verify{display:flex;align-items:center;gap:12px;text-align:left}.verify small{display:block;color:#7b899b;font-size:10px;letter-spacing:1px;margin-bottom:5px}.verify strong{font-size:13px;color:#17385f;word-break:break-word}.verify a{font-size:11px;color:#426c9d}.qr{width:88px;height:88px;padding:5px;background:#fff;border:1px solid #d8e0e9}.legal{margin-top:28px;color:#8995a4;font-size:10px;letter-spacing:.5px}.error{color:#a52d35;font-weight:700}
+@media(max-width:700px){.certificate{margin:0 10px 20px;padding:42px 22px;min-height:0;border-width:8px;outline-offset:-17px}.certificate h1{font-size:34px}.learner{font-size:28px;min-width:90%}.course{font-size:21px}.meta{gap:18px;flex-wrap:wrap}.bottom{align-items:center;flex-direction:column}.toolbar{margin-top:12px}.brand strong{font-size:16px}}
+@media print{@page{size:A4 landscape;margin:0}body{background:#fff}.toolbar,.status{display:none!important}.certificate{width:297mm;height:210mm;max-width:none;min-height:0;margin:0;border-width:10px;box-shadow:none;page-break-inside:avoid;padding:42px 65px}.certificate h1{font-size:44px}.learner{font-size:34px}.course{font-size:25px}.statement{margin:15px auto}.meta{margin:24px auto 18px}.bottom{margin-top:25px}}
+</style>
+</head>
+<body>
+<div class="toolbar"><a href="./index.html#learner-portal">← Back to Academy</a><button type="button" onclick="window.print()">Download / Print PDF</button></div>
+<div id="status" class="status">Verifying certificate…</div>
+<main id="certificate" class="certificate" hidden>
+  <div class="brand"><img src="../starlink-logo.webp" alt="STARLINK MASTERS logo"><div><strong>STARLINK MASTERS</strong><small>ACADEMY</small></div></div>
+  <div class="eyebrow">CERTIFICATE OF COURSE COMPLETION</div>
+  <h1>Certificate of Achievement</h1>
+  <p class="intro">This certificate is proudly presented to</p>
+  <div id="learner" class="learner"></div>
+  <p class="course-label">for successfully completing the course</p>
+  <h2 id="course" class="course"></h2>
+  <p class="statement">having completed the published learning requirements and achieved a passing result in the final course assessment at STARLINK MASTERS Academy.</p>
+  <div class="meta">
+    <div><small>DATE OF ISSUE</small><strong id="issued"></strong></div>
+    <div><small>FINAL ASSESSMENT SCORE</small><strong id="score"></strong></div>
+  </div>
+  <div class="bottom">
+    <div class="signature"><strong>STARLINK MASTERS Academy</strong>Authorized Academy Representative</div>
+    <div class="verify"><div id="qr" class="qr"></div><div><small>VERIFY THIS CERTIFICATE</small><strong id="certificateId"></strong><br><a id="verifyLink" href="#">Open public verification record</a></div></div>
+  </div>
+  <div class="legal">OPERATED BY MJONIS SERVICE PROVIDERS · THIS DOCUMENT CONFIRMS COURSE COMPLETION AND IS NOT A STATEMENT OF GOVERNMENT ACCREDITATION.</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script>
+(async function(){
+  const status=document.getElementById("status");
+  const id=new URLSearchParams(location.search).get("id");
+  if(!id){status.className="status error";status.textContent="A certificate ID is required.";return}
+  try{
+    const response=await fetch("https://starlink-masters-api.oderajo.workers.dev/api/certificate/verify?id="+encodeURIComponent(id),{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok||!data.valid)throw new Error(data.error||"Certificate could not be verified.");
+    const c=data.certificate;
+    document.getElementById("learner").textContent=c.learner_name;
+    document.getElementById("course").textContent=c.course_name;
+    document.getElementById("issued").textContent=new Date(c.issued_at.replace(" ","T")+"Z").toLocaleDateString("en-KE",{year:"numeric",month:"long",day:"numeric",timeZone:"Africa/Nairobi"});
+    document.getElementById("score").textContent=c.score_percent+"%";
+    document.getElementById("certificateId").textContent=c.certificate_id;
+    const verifyUrl=location.origin+location.pathname+"?id="+encodeURIComponent(c.certificate_id);
+    const link=document.getElementById("verifyLink");link.href=verifyUrl;
+    if(window.QRCode)new QRCode(document.getElementById("qr"),{text:verifyUrl,width:76,height:76,colorDark:"#102747",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});
+    status.textContent="Verified certificate · Issued by STARLINK MASTERS Academy";
+    document.getElementById("certificate").hidden=false;
+  }catch(error){status.className="status error";status.textContent=error.message||"Certificate verification failed."}
+})();
+</script>
+</body>
+</html>
