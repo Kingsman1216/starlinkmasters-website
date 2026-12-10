@@ -87,3 +87,19 @@ a{color:inherit}button,input,select{font:inherit}button{cursor:pointer}button:di
 .enrol-section{grid-template-columns:1fr;gap:27px;padding:65px 20px}.checkout-card{padding:22px 18px}.till-panel{max-width:none}.journey-heading{gap:10px}.journey-grid{grid-template-columns:1fr}.journey-grid article{min-height:170px}.site-footer{padding:25px 20px 20px}.site-footer>div{flex-direction:column;gap:9px}}
 @media(max-width:390px){.topnav{gap:9px}.topnav a{font-size:9px}.brand-copy strong{font-size:10px}.hero-actions{gap:13px;flex-wrap:wrap}.hero-primary{gap:13px}.visual-content{padding:20px 14px}.visual-window{grid-template-columns:43px 1fr}.visual-course-art{flex-basis:65px}.course-count{font-size:7px}.course-tools{gap:8px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
+
+/* Final assessment and certificate flow */
+.assessment-area{margin-top:24px;padding-top:20px;border-top:1px solid #dce5ef}
+.assessment-panel{background:#f5f8fc;border:1px solid #dce5ef;border-radius:14px;padding:22px;margin-top:14px}
+.assessment-panel h3{font-size:22px;color:#102b50;margin:8px 0}
+.assessment-panel>p{color:#64758b;line-height:1.6}
+.assessment-form{display:grid;gap:16px;margin-top:18px}
+.assessment-question{border:1px solid #dce5ef;border-radius:10px;padding:16px;background:#fff;min-width:0}
+.assessment-question legend{font-weight:700;color:#18385f;padding:0 5px;line-height:1.5}
+.assessment-option{display:flex;align-items:flex-start;gap:10px;padding:9px 4px;color:#465b73;cursor:pointer}
+.assessment-option input{margin-top:4px;accent-color:#174b80}
+.assessment-status{color:#52677f;font-size:14px;line-height:1.6;margin-top:12px}
+.assessment-status.error{color:#a52d35}
+.assessment-form .field input{width:100%;padding:13px;border:1px solid #cbd7e4;border-radius:8px;background:#fff;color:#18385f}
+.assessment-panel .primary-button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;width:fit-content;min-height:46px;padding:12px 18px;border:0;border-radius:8px;background:#0b2c55;color:#fff;font-weight:700;cursor:pointer}
+.assessment-panel .primary-button:disabled{opacity:.6;cursor:wait}
