@@ -145,6 +145,52 @@ function renderLearnerDashboard(data,phone,receipt){
   });
   dashboard.append(courseGrid);
 }
+
+async function loadAssessmentPanel(area,course,phone,receipt){
+  area.replaceChildren();
+  const panel=make("section","assessment-panel");
+  panel.append(make("div","eyebrow","COURSE COMPLETION"),make("h3","","Final course assessment"),make("p","","Complete this assessment to qualify for your STARLINK MASTERS Academy certificate."));
+  const loading=make("p","assessment-status","Preparing your assessment…");panel.append(loading);area.append(panel);
+  try{
+    const response=await fetch(API_BASE+"/api/course-assessment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,receipt,courseName:course.courseName})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"The assessment could not be loaded.");
+    if(data.alreadyCertified&&data.certificate){
+      panel.replaceChildren(make("div","eyebrow","CERTIFICATE ISSUED"),make("h3","","You have completed this course"),make("p","","Your certificate is ready."));
+      const link=make("a","primary-button","View and download certificate →");link.href="certificate.html?id="+encodeURIComponent(data.certificate.certificate_id);panel.append(link);return;
+    }
+    panel.replaceChildren(make("div","eyebrow","FINAL ASSESSMENT"),make("h3","","Show what you have learned"),make("p","","Pass mark: "+data.passMark+"% • "+data.questionCount+" questions"));
+    const form=make("form","assessment-form");
+    const nameField=make("div","field");nameField.append(make("label","","FULL NAME AS IT SHOULD APPEAR ON YOUR CERTIFICATE"));
+    const nameInput=make("input");nameInput.type="text";nameInput.name="learnerName";nameInput.required=true;nameInput.minLength=3;nameInput.maxLength=100;nameInput.autocomplete="name";nameInput.placeholder="Enter your full name";nameField.append(nameInput);form.append(nameField);
+    (data.questions||[]).forEach((question,index)=>{
+      const field=make("fieldset","assessment-question");field.append(make("legend","",String(index+1)+". "+question.question));
+      question.options.forEach((option,optionIndex)=>{
+        const label=make("label","assessment-option");const radio=make("input");radio.type="radio";radio.name=question.id;radio.value=String(optionIndex);radio.required=optionIndex===0;label.append(radio,make("span","",option));field.append(label);
+      });
+      form.append(field);
+    });
+    const submit=make("button","primary-button","Submit final assessment →");submit.type="submit";form.append(submit);
+    const result=make("div","assessment-status");form.append(result);
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();if(!form.reportValidity())return;
+      const answers={};(data.questions||[]).forEach(question=>{const selected=form.querySelector('input[name="'+question.id+'"]:checked');if(selected)answers[question.id]=Number(selected.value)});
+      submit.disabled=true;submit.textContent="Marking your assessment…";result.textContent="";
+      try{
+        const submitted=await fetch(API_BASE+"/api/course-assessment/submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,receipt,courseName:course.courseName,learnerName:nameInput.value,answers})});
+        const outcome=await submitted.json();if(!submitted.ok)throw new Error(outcome.error||"Assessment submission failed.");
+        if(outcome.passed&&outcome.certificate){
+          panel.replaceChildren(make("div","eyebrow","ASSESSMENT PASSED"),make("h3","","Congratulations, "+outcome.certificate.learner_name+"!"),make("p","","You achieved "+outcome.score+"%. Your course certificate has been issued."));
+          const link=make("a","primary-button","View and download certificate →");link.href="certificate.html?id="+encodeURIComponent(outcome.certificate.certificate_id);panel.append(link);
+        }else{
+          result.className="assessment-status error";result.textContent="You scored "+outcome.score+"%. The pass mark is "+outcome.passMark+"%. Review the course lessons and try again.";
+          submit.disabled=false;submit.textContent="Try assessment again";
+        }
+      }catch(error){result.className="assessment-status error";result.textContent=error.message||"Assessment could not be submitted.";submit.disabled=false;submit.textContent="Submit final assessment →"}
+    });
+    panel.append(form);
+  }catch(error){panel.replaceChildren(make("div","eyebrow","ASSESSMENT"),make("h3","","Not ready yet"),make("p","assessment-status error",error.message||"The assessment could not be loaded."))}
+}
+
 async function openCourse(course,card,phone,receipt,button){
   const existing=card.querySelector(".course-workspace");
   if(existing){existing.remove();button.textContent="Open learning space";return}
@@ -185,7 +231,7 @@ async function openCourse(course,card,phone,receipt,button){
         try{
           const result=await fetch(API_BASE+"/api/lesson-progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,receipt,courseName:course.courseName,lessonId:lesson.lesson_id,completed:checkbox.checked})});
           const payload=await result.json();if(!result.ok)throw new Error(payload.error||"Progress could not be saved.");
-          lesson.completed=checkbox.checked?1:0;saveState.textContent="Progress saved";updateCourseProgress(card,lessons);
+          lesson.completed=checkbox.checked?1:0;saveState.textContent="Progress saved";updateCourseProgress(card,lessons);refreshAssessment();
         }catch(error){checkbox.checked=!checkbox.checked;saveState.textContent="Could not save";window.alert(error.message||"Progress could not be saved.")}
         finally{checkbox.disabled=false}
       });
@@ -205,7 +251,18 @@ async function openCourse(course,card,phone,receipt,button){
       });
       sidebar.append(module);
     });
-    layout.append(sidebar,main);workspace.append(layout);card.append(workspace);selectLesson(0);button.textContent="Close learning space";
+    layout.append(sidebar,main);workspace.append(layout);
+    const assessmentArea=make("div","assessment-area");workspace.append(assessmentArea);
+    const refreshAssessment=()=>{
+      const allComplete=lessons.length>0&&lessons.every(item=>Number(item.completed)===1);
+      assessmentArea.replaceChildren();
+      if(allComplete){
+        const assessmentButton=make("button","primary-button","Take final assessment →");assessmentButton.type="button";
+        assessmentButton.addEventListener("click",()=>loadAssessmentPanel(assessmentArea,course,phone,receipt));
+        assessmentArea.append(assessmentButton);
+      }
+    };
+    card.append(workspace);selectLesson(0);refreshAssessment();button.textContent="Close learning space";
   }catch(error){window.alert(error.message||"Unable to load course lessons.");button.textContent="Open learning space"}
   finally{button.disabled=false}
 }
