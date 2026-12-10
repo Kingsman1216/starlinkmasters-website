@@ -1,3 +1,4 @@
+import { handleAssessment, handleAssessmentSubmit, handleMyCertificates, handleCertificateVerify } from "./certificates.js";
 const ALLOWED_COURSES = new Set(["AI & Web Development", "Computer Literacy", "Excel for Work & Business", "Data Analysis Foundations"]);
 const ALLOWED_ORIGINS = new Set([
   "https://starlinkmasters.co.ke",
@@ -417,6 +418,18 @@ export default {
     }
     if (url.pathname === "/api/lesson-progress" && request.method === "POST") {
       return handleLessonProgress(request, env, origin);
+    }
+    if (url.pathname === "/api/course-assessment" && request.method === "POST") {
+      return handleAssessment(request, env, origin, json);
+    }
+    if (url.pathname === "/api/course-assessment/submit" && request.method === "POST") {
+      return handleAssessmentSubmit(request, env, origin, json);
+    }
+    if (url.pathname === "/api/my-certificates" && request.method === "POST") {
+      return handleMyCertificates(request, env, origin, json);
+    }
+    if (url.pathname === "/api/certificate/verify" && request.method === "GET") {
+      return handleCertificateVerify(request, env, origin, json);
     }
     if (url.pathname === "/api/order-status" && request.method === "GET") {
       return handleOrderStatus(request, env, origin);
