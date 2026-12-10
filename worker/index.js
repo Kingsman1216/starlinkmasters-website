@@ -398,7 +398,11 @@ const QUESTION_BANK = {
     { id:"ai3", q:"What is CSS used for?", o:["Styling and layout","Hosting a domain","Encrypting passwords","Managing databases"], a:0 },
     { id:"ai4", q:"What does a responsive website do?", o:["Works only on desktops","Adapts layout to different screen sizes","Blocks mobile users","Loads without HTML"], a:1 },
     { id:"ai5", q:"Which practice helps protect an API?", o:["Expose secret keys in page source","Validate inputs and keep secrets server-side","Disable all error handling","Trust every request"], a:1 },
-    { id:"ai6", q:"What is a sensible use of generative AI in web development?", o:["Reviewing or drafting code that a developer checks","Replacing all testing","Publishing unverified output automatically","Sharing private credentials"], a:0 }
+    { id:"ai6", q:"What is a sensible use of generative AI in web development?", o:["Reviewing or drafting code that a developer checks","Replacing all testing","Publishing unverified output automatically","Sharing private credentials"], a:0 },
+    { id:"ai7", q:"What does DNS help translate?", o:["Domain names into IP addresses","HTML into CSS","Passwords into usernames","Images into videos"], a:0 },
+    { id:"ai8", q:"What is Git commonly used for?", o:["Version control and tracking code changes","Compressing images","Registering domain names","Measuring screen size"], a:0 },
+    { id:"ai9", q:"Why use semantic HTML elements?", o:["To give page content meaningful structure","To hide all page content","To replace CSS completely","To store payment credentials"], a:0 },
+    { id:"ai10", q:"Why test a website on different browsers and screen sizes?", o:["To check compatibility and usability","To increase the number of passwords","To remove the need for backups","To prevent all server errors"], a:0 }
   ],
   "Computer Literacy": [
     { id:"cl1", q:"Which component is commonly described as the computer's main processor?", o:["CPU","Monitor","Keyboard","Printer"], a:0 },
@@ -406,7 +410,11 @@ const QUESTION_BANK = {
     { id:"cl3", q:"Which is the strongest password practice?", o:["Reuse one password everywhere","Use a long, unique password for each account","Use your phone number","Share it with colleagues"], a:1 },
     { id:"cl4", q:"What should you do with a suspicious email attachment?", o:["Open it immediately","Forward it to everyone","Avoid opening it and verify the sender","Disable antivirus"], a:2 },
     { id:"cl5", q:"Which application is primarily used to browse websites?", o:["Web browser","Calculator","File compressor","Media player"], a:0 },
-    { id:"cl6", q:"Why are backups important?", o:["They increase screen brightness","They help recover data after loss or device failure","They replace software updates","They prevent every cyberattack"], a:1 }
+    { id:"cl6", q:"Why are backups important?", o:["They increase screen brightness","They help recover data after loss or device failure","They replace software updates","They prevent every cyberattack"], a:1 },
+    { id:"cl7", q:"Which device is primarily used to enter text into a computer?", o:["Keyboard","Monitor","Speaker","Projector"], a:0 },
+    { id:"cl8", q:"What is RAM mainly used for?", o:["Temporary working storage while programs run","Permanent paper printing","Long-term internet hosting","Displaying sound"], a:0 },
+    { id:"cl9", q:"Why should operating systems and applications be updated?", o:["To receive fixes, improvements and security patches","To delete every personal file","To disable security controls","To make passwords public"], a:0 },
+    { id:"cl10", q:"What is cloud storage?", o:["Data storage accessed over the internet","A folder that exists only on paper","A computer's cooling fan","A type of keyboard"], a:0 }
   ],
   "Data Analysis Foundations": [
     { id:"da1", q:"What is the first sensible step before analysing a dataset?", o:["Inspect and understand the data","Delete all missing values automatically","Create a chart without checking columns","Publish the results"], a:0 },
@@ -414,7 +422,11 @@ const QUESTION_BANK = {
     { id:"da3", q:"Which chart is generally suitable for comparing categories?", o:["Bar chart","A paragraph","A file tree","A network cable diagram"], a:0 },
     { id:"da4", q:"What is a missing value in a dataset?", o:["A field with no recorded value","A value that is always zero","A duplicate column name","A chart title"], a:0 },
     { id:"da5", q:"Why should analysts check for duplicate records?", o:["Duplicates can distort counts and summaries","They always improve accuracy","They make all data anonymous","They guarantee causation"], a:0 },
-    { id:"da6", q:"What is the purpose of communicating analytical findings?", o:["Help people make informed decisions","Hide assumptions","Replace the underlying data","Guarantee a desired result"], a:0 }
+    { id:"da6", q:"What is the purpose of communicating analytical findings?", o:["Hide assumptions","Help people make informed decisions","Replace the underlying data","Guarantee a desired result"], a:1 },
+    { id:"da7", q:"What is the arithmetic mean?", o:["The sum of values divided by the number of values","The middle value after sorting","The most frequent value","The largest value"], a:0 },
+    { id:"da8", q:"What is an outlier?", o:["A value unusually far from the rest of the observations","A column heading","A missing worksheet","A chart legend"], a:0 },
+    { id:"da9", q:"What does correlation alone establish?", o:["Association, not necessarily causation","Proof that one variable causes another","That data has no errors","That two values are identical"], a:0 },
+    { id:"da10", q:"What should a clear data chart normally include?", o:["Meaningful title and labelled axes where relevant","Unexplained colours only","Hidden units","Randomly selected values"], a:0 }
   ],
   "Excel for Work & Business": [
     { id:"ex1", q:"Which symbol begins a formula in Excel?", o:["=","#","@","&"], a:0 },
@@ -422,7 +434,11 @@ const QUESTION_BANK = {
     { id:"ex3", q:"What is a cell reference such as B4?", o:["Column B, row 4","Workbook number 4","Four worksheets","A chart type"], a:0 },
     { id:"ex4", q:"Which feature is useful for displaying only rows that meet criteria?", o:["Filter","Page border","Spell check","Zoom"], a:0 },
     { id:"ex5", q:"What does an absolute reference such as $A$1 do when copied?", o:["Keeps the referenced cell fixed","Deletes the cell","Changes the sheet name","Converts text to a date"], a:0 },
-    { id:"ex6", q:"Which Excel feature helps summarise and group large datasets?", o:["PivotTable","WordArt","Page colour","Freeze animation"], a:0 }
+    { id:"ex6", q:"Which Excel feature helps summarise and group large datasets?", o:["WordArt","PivotTable","Page colour","Freeze animation"], a:1 },
+    { id:"ex7", q:"What does the IF function do?", o:["Returns a result based on whether a condition is true or false","Prints the workbook automatically","Deletes blank worksheets","Changes the workbook password"], a:0 },
+    { id:"ex8", q:"What does sorting data do?", o:["Arranges records in a chosen order","Combines all cells into one","Removes every formula","Creates a new workbook"], a:0 },
+    { id:"ex9", q:"What does COUNT calculate?", o:["The number of cells containing numeric values","The sum of all text","The number of worksheets","The average of dates only"], a:0 },
+    { id:"ex10", q:"Why freeze panes in a worksheet?", o:["Keep selected rows or columns visible while scrolling","Lock the workbook permanently","Stop formulas from recalculating","Hide all column headings"], a:0 }
   ]
 };
 
@@ -430,7 +446,7 @@ function validReceipt(value) {
   return /^[A-Z0-9]{8,12}$/.test(String(value || "").trim().toUpperCase());
 }
 function makeCertificateId() {
-  const bytes = new Uint8Array(5);
+  const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
   const token = Array.from(bytes, b => (b % 36).toString(36)).join("").toUpperCase();
   return "SMA-" + new Date().getFullYear() + "-" + token;
