@@ -44,7 +44,7 @@ const QUESTION_BANK = {
 };
 
 function normalizePhone(value) {
-  const digits = String(value || "").replace(/\\D/g, "");
+  const digits = String(value || "").replace(/\D/g, "");
   if (/^0[17]\\d{8}$/.test(digits)) return "254" + digits.slice(1);
   if (/^[17]\\d{8}$/.test(digits)) return "254" + digits;
   if (/^254[17]\\d{8}$/.test(digits)) return digits;
@@ -103,7 +103,7 @@ export async function handleAssessmentSubmit(request, env, origin, json) {
   const phone = normalizePhone(input.phone);
   const receipt = String(input.receipt || "").trim().toUpperCase();
   const courseName = String(input.courseName || "").trim();
-  const learnerName = String(input.learnerName || "").trim().replace(/\\s+/g," ");
+  const learnerName = String(input.learnerName || "").trim().replace(/\s+/g," ");
   const answers = input.answers && typeof input.answers === "object" && !Array.isArray(input.answers) ? input.answers : {};
   if (!phone || !validReceipt(receipt) || !COURSE_NAMES.has(courseName) || learnerName.length < 3 || learnerName.length > 100) {
     return json({ error:"Enter your full name and valid learner verification details." },400,origin);
