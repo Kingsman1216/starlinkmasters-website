@@ -296,8 +296,8 @@ async function handleLearnerAccess(request, env, origin) {
   }
 
   const result = await env.DB.prepare(
-    "SELECT e.course_name, e.status, e.content_status, e.created_at FROM course_enrollments e INNER JOIN payment_orders p ON p.order_id = e.order_id WHERE p.phone = ? AND p.status = 'paid' AND e.status = 'active' ORDER BY e.created_at DESC"
-  ).bind(phone).all();
+    "SELECT e.course_name, e.status, e.content_status, e.created_at FROM course_enrollments e INNER JOIN payment_orders p ON p.order_id = e.order_id WHERE p.phone = ? AND p.mpesa_receipt = ? AND p.status = 'paid' AND e.status = 'active' ORDER BY e.created_at DESC"
+  ).bind(phone, receipt).all();
 
   const enrollments = (result.results || []).map(enrollment => ({
     courseName: enrollment.course_name,
