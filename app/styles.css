@@ -103,3 +103,11 @@ a{color:inherit}button,input,select{font:inherit}button{cursor:pointer}button:di
 .assessment-form .field input{width:100%;padding:13px;border:1px solid #cbd7e4;border-radius:8px;background:#fff;color:#18385f}
 .assessment-panel .primary-button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;width:fit-content;min-height:46px;padding:12px 18px;border:0;border-radius:8px;background:#0b2c55;color:#fff;font-weight:700;cursor:pointer}
 .assessment-panel .primary-button:disabled{opacity:.6;cursor:wait}
+
+
+/* Mobile and accessible form refinements */
+.field-hint{display:block;margin-top:-7px;color:#718096;font-size:9px;line-height:1.5}
+.checkout-disclosure{margin:0;color:#718096;font-size:9px;line-height:1.6}
+.field input:focus-visible,.field select:focus-visible,.checkout-card button:focus-visible,.auth-card button:focus-visible,.topbar a:focus-visible{outline:3px solid #9bc9f5;outline-offset:2px}
+.field input:invalid:not(:placeholder-shown){border-color:#c75a5a;background:#fffafa}
+@media(max-width:390px){.topbar{gap:8px}.topnav{flex:1;min-width:0;justify-content:flex-end}.topnav a{white-space:nowrap}.top-actions{flex:0 0 auto}.brand{min-width:0}.brand-copy{min-width:0}.brand-copy strong{white-space:nowrap;letter-spacing:.02em}}
