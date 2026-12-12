@@ -276,5 +276,5 @@ learnerForm.addEventListener("submit",async event=>{
     const data=await response.json();if(!response.ok)throw new Error(data.error||"We could not verify this purchase.");
     renderLearnerDashboard(data,phone,receipt);
   }catch(error){showLearnerMessage(error.message||"An unexpected verification error occurred.","error")}
-  finally{learnerButton.disabled=false;learnerButton.textContent="Verify and access my courses"}
+  finally{learnerButton.disabled=false;learnerButton.textContent="Verify and access my course"}
 });
