@@ -1,6 +1,11 @@
 name: Deploy STARLINK MASTERS Academy Worker
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/index.js'
+      - 'worker/wrangler.toml'
   workflow_dispatch:
     inputs:
       confirm_production:
