@@ -1,0 +1,10 @@
+name = "starlink-masters-api"
+main = "index.js"
+compatibility_date = "2026-12-12"
+account_id = "3925cad2ef41e34eb7be2517c0a5f065"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "starlink-masters-payments"
+database_id = "1cc46911-96aa-4057-8845-c5de91356941"
