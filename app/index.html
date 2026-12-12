@@ -83,20 +83,20 @@
       <div class="learner-intro">
         <div class="section-eyebrow light"><span>YOUR PERSONAL SPACE</span> / LEARNER PORTAL</div>
         <h2>Your learning.<br><em>Your progress.</em></h2>
-        <p>Pick up where you left off. Verify your enrolment to access your courses, lessons and saved progress.</p>
+        <p>Pick up where you left off. Verify each M-Pesa receipt to access the specific course purchased with that payment. If you enrolled in more than one course, sign in again with the other receipt.</p>
         <div class="learner-points"><span><b>✓</b> Secure receipt verification</span><span><b>✓</b> Track lesson completion</span><span><b>✓</b> Learn on desktop or mobile</span></div>
         <div class="learner-support">NEED A HAND? <a href="https://wa.me/254718905020">Talk to our support team ↗</a></div>
       </div>
       <div class="auth-card">
         <div class="auth-card-head"><span class="auth-lock">⌑</span><span class="secure-label"><i></i> SECURE ACCESS</span></div>
-        <div class="auth-title"><small>WELCOME BACK</small><h3>Access your courses</h3><p>Use the details from your M-Pesa payment confirmation.</p></div>
+        <div class="auth-title"><small>WELCOME BACK</small><h3>Access your courses</h3><p>Use the phone number and receipt from the payment for the course you want to open.</p></div>
         <form id="learnerForm" class="auth-form">
           <div class="field"><label for="learnerPhone">PAYMENT PHONE NUMBER</label><input id="learnerPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712345678" pattern="(?:\+?254|0)?[17][0-9]{8}" title="Enter a valid Kenyan mobile number, e.g. 0712345678 or +254712345678." maxlength="13" aria-describedby="learnerPhoneHint" required>
           <small class="field-hint" id="learnerPhoneHint">Use a Kenyan mobile number, e.g. 0712345678 or +254712345678.</small></div>
           <div class="field"><label for="learnerReceipt">M-PESA RECEIPT NUMBER</label><input id="learnerReceipt" name="receipt" type="text" autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="e.g. UL8BL5Z9GN" required></div>
           <button id="learnerButton" class="primary-button" type="submit">Verify & open my learning space <span>→</span></button>
         </form>
-        <div id="learnerResult" class="portal-result" role="status" aria-live="polite">Your enrolled courses will appear here after verification.</div>
+        <div id="learnerResult" class="portal-result" role="status" aria-live="polite">The course linked to your receipt will appear here after verification.</div>
         <p class="portal-note">Receipt-based verification — no SMS password required. Keep your M-Pesa receipt private.</p>
       </div>
       <div id="learnerDashboard" class="learner-dashboard hidden" aria-live="polite"></div>
@@ -133,6 +133,6 @@
   </section>
 </main>
 <footer class="site-footer"><a class="footer-brand" href="../"><span class="brand-mark">SM<span>✦</span></span><span><strong>STARLINK MASTERS</strong><small>ACADEMY</small></span></a><p>Practical skills. Greater possibilities.</p><div><span>© <span id="year"></span> STARLINK MASTERS ACADEMY</span><span>OPERATED BY MJONIS SERVICE PROVIDERS</span><a href="../">MAIN WEBSITE ↗</a></div></footer>
-<script src="app.js?v=13" defer></script>
+<script src="app.js?v=14" defer></script>
 </body>
 </html>
