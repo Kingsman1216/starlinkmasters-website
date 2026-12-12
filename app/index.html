@@ -82,7 +82,8 @@
         <div class="auth-card-head"><span class="auth-lock">⌑</span><span class="secure-label"><i></i> SECURE ACCESS</span></div>
         <div class="auth-title"><small>WELCOME BACK</small><h3>Access your courses</h3><p>Use the details from your M-Pesa payment confirmation.</p></div>
         <form id="learnerForm" class="auth-form">
-          <div class="field"><label for="learnerPhone">PAYMENT PHONE NUMBER</label><input id="learnerPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712 345 678" required></div>
+          <div class="field"><label for="learnerPhone">PAYMENT PHONE NUMBER</label><input id="learnerPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712345678" pattern="(?:\+?254|0)?[17][0-9]{8}" title="Enter a valid Kenyan mobile number, e.g. 0712345678 or +254712345678." maxlength="13" aria-describedby="learnerPhoneHint" required>
+          <small class="field-hint" id="learnerPhoneHint">Use a Kenyan mobile number, e.g. 0712345678 or +254712345678.</small></div>
           <div class="field"><label for="learnerReceipt">M-PESA RECEIPT NUMBER</label><input id="learnerReceipt" name="receipt" type="text" autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="e.g. UL8BL5Z9GN" required></div>
           <button id="learnerButton" class="primary-button" type="submit">Verify & open my learning space <span>→</span></button>
         </form>
@@ -106,8 +107,10 @@
       <h3>Let’s get you started.</h3><p>Complete the details below to request payment.</p>
       <form id="checkoutForm">
         <div class="field"><label for="course">CHOOSE YOUR COURSE</label><select id="course" name="course" required><option value="" selected disabled>Select a learning path</option><option value="AI & Web Development">AI & Web Development</option><option value="Computer Literacy">Computer Literacy</option><option value="Data Analysis Foundations">Data Analysis Foundations</option><option value="Excel for Work & Business">Excel for Work & Business</option></select></div>
-        <div class="field"><label for="phone">SAFARICOM PHONE NUMBER</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" required></div>
+        <div class="field"><label for="phone">SAFARICOM PHONE NUMBER</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712345678" pattern="(?:\+?254|0)?[17][0-9]{8}" title="Enter a valid Kenyan mobile number, e.g. 0712345678 or +254712345678." maxlength="13" aria-describedby="checkoutPhoneHint" required>
+          <small class="field-hint" id="checkoutPhoneHint">Enter the Safaricom number that should receive the M-Pesa prompt.</small></div>
         <div class="field"><label for="amount">AGREED AMOUNT (KSH)</label><div class="amount-wrap"><span>KSh</span><input id="amount" name="amount" type="number" min="1" max="150000" step="1" placeholder="Enter agreed fee" required></div></div>
+        <p class="checkout-disclosure">Submitting this form sends a real M-Pesa payment request to the phone number entered. Confirm the course and agreed fee before continuing.</p>
         <button id="checkoutButton" class="primary-button" type="submit">Send M-Pesa payment request <span>→</span></button>
       </form>
       <div id="checkoutResult" class="checkout-result" role="status" aria-live="polite">Your payment status and order reference will appear here.</div>
