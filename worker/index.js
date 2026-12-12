@@ -430,15 +430,20 @@ const QUESTION_BANK = {
   ],
   "Excel for Work & Business": [
     { id:"ex1", q:"Which symbol begins a formula in Excel?", o:["=","#","@","&"], a:0 },
-    { id:"ex2", q:"What does SUM do?", o:["Adds selected numbers","Counts text characters only","Sorts rows alphabetically","Removes duplicates"], a:0 },
-    { id:"ex3", q:"What is a cell reference such as B4?", o:["Column B, row 4","Workbook number 4","Four worksheets","A chart type"], a:0 },
-    { id:"ex4", q:"Which feature is useful for displaying only rows that meet criteria?", o:["Filter","Page border","Spell check","Zoom"], a:0 },
-    { id:"ex5", q:"What does an absolute reference such as $A$1 do when copied?", o:["Keeps the referenced cell fixed","Deletes the cell","Changes the sheet name","Converts text to a date"], a:0 },
-    { id:"ex6", q:"Which Excel feature helps summarise and group large datasets?", o:["WordArt","PivotTable","Page colour","Freeze animation"], a:1 },
-    { id:"ex7", q:"What does the IF function do?", o:["Returns a result based on whether a condition is true or false","Prints the workbook automatically","Deletes blank worksheets","Changes the workbook password"], a:0 },
-    { id:"ex8", q:"What does sorting data do?", o:["Arranges records in a chosen order","Combines all cells into one","Removes every formula","Creates a new workbook"], a:0 },
-    { id:"ex9", q:"What does COUNT calculate?", o:["The number of cells containing numeric values","The sum of all text","The number of worksheets","The average of dates only"], a:0 },
-    { id:"ex10", q:"Why freeze panes in a worksheet?", o:["Keep selected rows or columns visible while scrolling","Lock the workbook permanently","Stop formulas from recalculating","Hide all column headings"], a:0 }
+    { id:"ex2", q:"What does a cell reference such as B4 identify?", o:["Column B, row 4","Workbook number 4","Four worksheets","A chart type"], a:0 },
+    { id:"ex3", q:"Which reference keeps both the row and column fixed when copied?", o:["A2","$A$2","A$2 only","$A2 only"], a:1 },
+    { id:"ex4", q:"Which function counts cells containing numeric values?", o:["COUNTA","COUNT","SUM","MAX"], a:1 },
+    { id:"ex5", q:"What does IF return?", o:["A result based on a logical test","A chart","A worksheet name","A file format"], a:0 },
+    { id:"ex6", q:"Which function adds values that meet multiple criteria?", o:["SUM","SUMIFS","COUNT","MAX"], a:1 },
+    { id:"ex7", q:"What does FALSE specify in the fourth argument of VLOOKUP?", o:["Approximate match","Exact match","Sort descending","Ignore errors"], a:1 },
+    { id:"ex8", q:"Which practice is safest before cleaning a raw dataset?", o:["Overwrite the only copy","Preserve an untouched source copy","Delete all unusual records","Remove every blank cell without review"], a:1 },
+    { id:"ex9", q:"What is the main purpose of Data Validation?", o:["Restrict or guide cell input","Encrypt the workbook","Create a chart","Refresh a PivotTable"], a:0 },
+    { id:"ex10", q:"Which chart is generally suitable for showing a trend across months?", o:["Line chart","Pie chart with many slices","A 3-D doughnut only","A file tree"], a:0 },
+    { id:"ex11", q:"What should you do after adding source records to a PivotTable's data?", o:["Refresh the PivotTable","Delete the source table","Convert all numbers to text","Hide the field list"], a:0 },
+    { id:"ex12", q:"What should a useful KPI definition include?", o:["Name, formula, target, period and source","Only a colour","A password","An unexplained number"], a:0 },
+    { id:"ex13", q:"What is the difference between Append and Merge in Power Query?", o:["Append stacks rows; Merge joins columns using matching keys","Append deletes rows; Merge prints data","They are identical","Append creates charts; Merge creates passwords"], a:0 },
+    { id:"ex14", q:"Which is an essential dashboard quality check?", o:["Reconcile displayed totals to source records","Hide reporting dates","Use unexplained metrics","Remove all filters"], a:0 }
+
   ]
 };
 
