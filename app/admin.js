@@ -29,12 +29,12 @@ function renderStudents(){
  const filtered=records.filter(x=>[x.phone,x.course_name,x.mpesa_receipt,x.payment_status,x.enrollment_status].join(" ").toLowerCase().includes(query));
  filtered.forEach(x=>{
   const tr=document.createElement("tr");cell(tr,date(x.payment_date));cell(tr,x.phone);cell(tr,x.course_name);
-  pill(tr,x.payment_status);cell(tr,x.mpesa_receipt||"—");pill(tr,x.enrollment_status||"not enrolled");
+  cell(tr,fmt(x.paid_amount??x.amount));pill(tr,x.payment_status);cell(tr,x.mpesa_receipt||"—");pill(tr,x.enrollment_status||"not enrolled");
   const progress=cell(tr,"");progress.className="progress";const label=document.createElement("span");label.textContent=Number(x.progress_percent||0)+"% ("+Number(x.completed_lessons||0)+"/"+Number(x.total_lessons||0)+")";
   const bar=document.createElement("div");bar.className="bar";const fill=document.createElement("i");fill.style.width=Math.min(100,Math.max(0,Number(x.progress_percent||0)))+"%";bar.append(fill);progress.append(label,bar);
   cell(tr,x.lesson_accesses||0);cell(tr,date(x.last_accessed));cell(tr,x.certificate_issued?"Issued":"—");body.append(tr)
  });
- if(!filtered.length){const tr=document.createElement("tr");cell(tr,"No matching payment records").colSpan=10;body.append(tr)}
+ if(!filtered.length){const tr=document.createElement("tr");cell(tr,"No matching payment records").colSpan=11;body.append(tr)}
 }
 function exportCsv(){
  const cols=["phone","course_name","amount","paid_amount","payment_status","mpesa_receipt","enrollment_status","completed_lessons","total_lessons","progress_percent","lesson_accesses","last_accessed","certificate_issued"];
