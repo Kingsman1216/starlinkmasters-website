@@ -17,7 +17,39 @@ else{
   voice.addEventListener("click",()=>{if(voiceActive){recognition.stop();return;}try{recognition.start();}catch(error){status.textContent="Voice recognition could not start. Please try again.";}}); 
 }
 try{conversationId=localStorage.getItem("starlink_ai_public_conversation")||"";}catch{}
-function bubble(text,who,image){const node=document.createElement("div");node.className="ai-bubble "+who;node.textContent=text;if(image){const img=document.createElement("img");img.src=image;img.alt="Image attached to customer message";node.appendChild(img);}log.appendChild(node);log.scrollTop=log.scrollHeight;}
+function appendInline(parent,text){
+  const pattern=/(\\*\\*([^*]+)\\*\\*|__([^_]+)__|\\*([^*]+)\\*|_([^_]+)_|`([^`]+)`|\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\))/g;
+  let last=0,match;
+  while((match=pattern.exec(text))){
+    if(match.index>last)parent.appendChild(document.createTextNode(text.slice(last,match.index)));
+    let el;
+    if(match[2]||match[3]){el=document.createElement("strong");el.textContent=match[2]||match[3];}
+    else if(match[4]||match[5]){el=document.createElement("em");el.textContent=match[4]||match[5];}
+    else if(match[6]){el=document.createElement("code");el.textContent=match[6];}
+    else if(match[7]&&match[8]){try{const url=new URL(match[8]);if(url.protocol==="https:"||url.protocol==="http:"){el=document.createElement("a");el.textContent=match[7];el.href=url.href;el.target="_blank";el.rel="noopener noreferrer";}}catch{}}
+    parent.appendChild(el||document.createTextNode(match[0]));last=pattern.lastIndex;
+  }
+  if(last<text.length)parent.appendChild(document.createTextNode(text.slice(last)));
+}
+function renderMarkdown(container,text){
+  const lines=String(text||"").replace(/\\r\\n?/g,"\\n").split("\\n");let list=null,listType="";
+  const closeList=()=>{list=null;listType="";};
+  for(const raw of lines){
+    const line=raw.trim();
+    if(!line){closeList();continue;}
+    const heading=line.match(/^(#{1,3})\\s+(.+)$/);
+    const bullet=line.match(/^[-*+]\\s+(.+)$/);
+    const numbered=line.match(/^\\d+[.)]\\s+(.+)$/);
+    if(heading){closeList();const h=document.createElement("strong");h.className="ai-response-heading";appendInline(h,heading[2]);container.appendChild(h);continue;}
+    if(bullet||numbered){
+      const type=bullet?"ul":"ol";
+      if(!list||listType!==type){closeList();list=document.createElement(type);container.appendChild(list);listType=type;}
+      const item=document.createElement("li");appendInline(item,(bullet||numbered)[1]);list.appendChild(item);continue;
+    }
+    closeList();const paragraph=document.createElement("p");appendInline(paragraph,line);container.appendChild(paragraph);
+  }
+}
+function bubble(text,who,image){const node=document.createElement("div");node.className="ai-bubble "+who;if(who==="assistant")renderMarkdown(node,text);else node.textContent=text;if(image){const img=document.createElement("img");img.src=image;img.alt="Image attached to customer message";node.appendChild(img);}log.appendChild(node);log.scrollTop=log.scrollHeight;}
 function clearImage(){imageData="";imageName="";fileInput.value="";cameraInput.value="";preview.replaceChildren();preview.hidden=true;}
 function canvasBlob(canvas,type,quality){return new Promise(resolve=>canvas.toBlob(resolve,type,quality));}
 async function prepareImage(file){
