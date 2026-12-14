@@ -4,3 +4,5 @@ button.danger{background:#a52d35;color:#fff;border:0;border-radius:7px;padding:6
 button.danger:disabled{opacity:.55;cursor:wait}
 .pill.revoked{background:#fde8e8;color:#9b2028}
 a{color:#155da8;font-weight:650}
+
+.admin-create{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0 20px}.admin-create input,.admin-create select{flex:1;min-width:170px}.admin-create button{white-space:nowrap}details summary{cursor:pointer;color:#155da8;font-weight:700}#adminManagement[hidden],#passwordPanel[hidden]{display:none!important}
