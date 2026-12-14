@@ -582,14 +582,14 @@ async function handleAdminDashboard(request,env,origin,json){
  if(!constantTimeEqual(supplied,expected))return json({error:"Administrator authentication failed."},401,origin);
  const url=new URL(request.url),raw=Number(url.searchParams.get("days")||30);
  const days=[7,30,90,365,0].includes(raw)?raw:30,cutoff=days?"-"+days+" days":null;
- const where=cutoff?"WHERE p.created_at >= datetime(?)":"";
+ const where=cutoff?"WHERE p.created_at >= datetime('now', ?)":"";
  const summarySql="SELECT COUNT(DISTINCT CASE WHEN p.status='paid' THEN p.phone END) AS paid_students,"+
  "COUNT(CASE WHEN p.status='paid' THEN 1 END) AS paid_transactions,"+
  "COALESCE(SUM(CASE WHEN p.status='paid' THEN COALESCE(p.paid_amount,p.amount) ELSE 0 END),0) AS revenue,"+
  "COUNT(DISTINCT CASE WHEN e.status='active' THEN e.enrollment_id END) AS active_enrollments,"+
- "(SELECT COUNT(*) FROM lesson_access_events la "+(cutoff?"WHERE la.accessed_at >= datetime(?)":"")+") AS lesson_accesses,"+
- "(SELECT COUNT(DISTINCT la.enrollment_id) FROM lesson_access_events la "+(cutoff?"WHERE la.accessed_at >= datetime(?)":"")+") AS active_learners,"+
- "(SELECT COUNT(*) FROM learner_access_events le "+(cutoff?"WHERE le.accessed_at >= datetime(?)":"")+") AS learner_logins "+
+ "(SELECT COUNT(*) FROM lesson_access_events la "+(cutoff?"WHERE la.accessed_at >= datetime('now', ?)":"")+") AS lesson_accesses,"+
+ "(SELECT COUNT(DISTINCT la.enrollment_id) FROM lesson_access_events la "+(cutoff?"WHERE la.accessed_at >= datetime('now', ?)":"")+") AS active_learners,"+
+ "(SELECT COUNT(*) FROM learner_access_events le "+(cutoff?"WHERE le.accessed_at >= datetime('now', ?)":"")+") AS learner_logins "+
  "FROM payment_orders p LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+where;
  const summary=await env.DB.prepare(summarySql).bind(...(cutoff?[cutoff,cutoff,cutoff,cutoff]:[])).first();
  const studentsSql="SELECT p.order_id,p.phone,p.course_name,p.amount,p.paid_amount,p.status AS payment_status,p.mpesa_receipt,"+
@@ -607,7 +607,7 @@ async function handleAdminDashboard(request,env,origin,json){
  "COUNT(DISTINCT CASE WHEN p.status='paid' THEN p.phone END) AS paid_students,"+
  "COALESCE(SUM(CASE WHEN p.status='paid' THEN COALESCE(p.paid_amount,p.amount) ELSE 0 END),0) AS revenue,"+
  "COUNT(DISTINCT CASE WHEN e.status='active' THEN e.enrollment_id END) AS active_enrollments,"+
- "(SELECT COUNT(DISTINCT la.enrollment_id) FROM lesson_access_events la INNER JOIN course_enrollments e2 ON e2.enrollment_id=la.enrollment_id INNER JOIN payment_orders p2 ON p2.order_id=e2.order_id WHERE p2.course_name=p.course_name "+(cutoff?"AND la.accessed_at >= datetime(?) ":"")+") AS learners_with_lesson_access FROM payment_orders p "+
+ "(SELECT COUNT(DISTINCT la.enrollment_id) FROM lesson_access_events la INNER JOIN course_enrollments e2 ON e2.enrollment_id=la.enrollment_id INNER JOIN payment_orders p2 ON p2.order_id=e2.order_id WHERE p2.course_name=p.course_name "+(cutoff?"AND la.accessed_at >= datetime('now', ?) ":"")+") AS learners_with_lesson_access FROM payment_orders p "+
  "LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+
  where+" GROUP BY p.course_name ORDER BY revenue DESC";
  const courses=await env.DB.prepare(coursesSql).bind(...(cutoff?[cutoff,cutoff]:[])).all();
