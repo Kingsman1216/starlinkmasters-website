@@ -1,0 +1,48 @@
+const API="https://starlink-masters-api.oderajo.workers.dev";
+const $=s=>document.querySelector(s),fmt=n=>"KSh "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:0});
+let token=sessionStorage.getItem("sma_admin_token")||"",records=[];
+function message(el,text){$(el).textContent=text||""}
+function cell(row,value){const td=document.createElement("td");td.textContent=value??"—";row.append(td);return td}
+function pill(row,value){const td=document.createElement("td"),span=document.createElement("span");span.className="pill "+String(value||"").toLowerCase().replace(/[^a-z_]/g,"");span.textContent=value||"—";td.append(span);row.append(td)}
+function date(value){if(!value)return"—";const d=new Date(value.replace(" ","T")+"Z");return Number.isNaN(d.getTime())?value:d.toLocaleString("en-KE",{dateStyle:"medium",timeStyle:"short"})}
+async function load(){
+ const button=$("#refreshButton");button.disabled=true;message("#dashboardMessage","");
+ try{
+  const days=$("#period").value,response=await fetch(API+"/api/admin/dashboard?days="+encodeURIComponent(days),{headers:{Authorization:"Bearer "+token}});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Dashboard request failed.");
+  $("#loginPanel").classList.add("hidden");$("#dashboard").classList.remove("hidden");
+  const s=data.summary||{};$("#paidStudents").textContent=Number(s.paid_students||0).toLocaleString("en-KE");
+  $("#revenue").textContent=fmt(s.revenue);$("#enrolments").textContent=Number(s.active_enrollments||0).toLocaleString("en-KE");
+  $("#activeLearners").textContent=Number(s.active_learners||0).toLocaleString("en-KE");
+  $("#lessonAccesses").textContent=Number(s.lesson_accesses||0).toLocaleString("en-KE");
+  $("#learnerLogins").textContent=Number(s.learner_logins||0).toLocaleString("en-KE");
+  $("#updatedAt").textContent="Updated "+new Date(data.generatedAt).toLocaleString("en-KE")+" · "+(data.periodDays?data.periodDays+"-day view":"all-time view");
+  const courses=$("#courseRows");courses.replaceChildren();
+  (data.courses||[]).forEach(item=>{const tr=document.createElement("tr");cell(tr,item.course_name);cell(tr,item.paid_transactions);cell(tr,item.paid_students);cell(tr,fmt(item.revenue));cell(tr,item.active_enrollments);cell(tr,item.learners_with_lesson_access);courses.append(tr)});
+  if(!courses.children.length){const tr=document.createElement("tr");cell(tr,"No course records for this period").colSpan=6;courses.append(tr)}
+  records=data.students||[];renderStudents();
+ }catch(e){message("#dashboardMessage",e.message||"Unable to load dashboard.");if(e.message==="Administrator authentication failed."){sessionStorage.removeItem("sma_admin_token");token="";$("#dashboard").classList.add("hidden");$("#loginPanel").classList.remove("hidden")}}
+ finally{button.disabled=false}
+}
+function renderStudents(){
+ const query=$("#studentSearch").value.trim().toLowerCase(),body=$("#studentRows");body.replaceChildren();
+ const filtered=records.filter(x=>[x.phone,x.course_name,x.mpesa_receipt,x.payment_status,x.enrollment_status].join(" ").toLowerCase().includes(query));
+ filtered.forEach(x=>{
+  const tr=document.createElement("tr");cell(tr,date(x.payment_date));cell(tr,x.phone);cell(tr,x.course_name);
+  pill(tr,x.payment_status);cell(tr,x.mpesa_receipt||"—");pill(tr,x.enrollment_status||"not enrolled");
+  const progress=cell(tr,"");progress.className="progress";const label=document.createElement("span");label.textContent=Number(x.progress_percent||0)+"% ("+Number(x.completed_lessons||0)+"/"+Number(x.total_lessons||0)+")";
+  const bar=document.createElement("div");bar.className="bar";const fill=document.createElement("i");fill.style.width=Math.min(100,Math.max(0,Number(x.progress_percent||0)))+"%";bar.append(fill);progress.append(label,bar);
+  cell(tr,x.lesson_accesses||0);cell(tr,date(x.last_accessed));cell(tr,x.certificate_issued?"Issued":"—");body.append(tr)
+ });
+ if(!filtered.length){const tr=document.createElement("tr");cell(tr,"No matching payment records").colSpan=10;body.append(tr)}
+}
+function exportCsv(){
+ const cols=["phone","course_name","amount","paid_amount","payment_status","mpesa_receipt","enrollment_status","completed_lessons","total_lessons","progress_percent","lesson_accesses","last_accessed","certificate_issued"];
+ const lines=[cols.join(","),...records.map(r=>cols.map(k=>'"'+String(r[k]??"").replace(/"/g,'""')+'"').join(","))];
+ const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="starlink-masters-academy-report.csv";a.click();URL.revokeObjectURL(url);
+}
+$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();token=$("#adminToken").value.trim();if(!token)return;$("#loginButton").disabled=true;sessionStorage.setItem("sma_admin_token",token);await load();$("#loginButton").disabled=false});
+$("#refreshButton").addEventListener("click",load);$("#period").addEventListener("change",load);$("#studentSearch").addEventListener("input",renderStudents);$("#exportButton").addEventListener("click",exportCsv);
+$("#logoutButton").addEventListener("click",()=>{sessionStorage.removeItem("sma_admin_token");token="";records=[];$("#dashboard").classList.add("hidden");$("#loginPanel").classList.remove("hidden");$("#adminToken").value=""});
+if(token){$("#adminToken").value=token;load()}
