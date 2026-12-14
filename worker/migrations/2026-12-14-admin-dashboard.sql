@@ -16,3 +16,15 @@ CREATE TABLE IF NOT EXISTS lesson_access_events (
 CREATE INDEX IF NOT EXISTS idx_lesson_access_enrollment_time ON lesson_access_events(enrollment_id,accessed_at);
 CREATE INDEX IF NOT EXISTS idx_lesson_access_lesson_time ON lesson_access_events(lesson_id,accessed_at);
 CREATE INDEX IF NOT EXISTS idx_lesson_access_time ON lesson_access_events(accessed_at);
+
+-- Certificate revocation audit and reason fields.
+ALTER TABLE course_certificates ADD COLUMN revoked_reason TEXT;
+CREATE TABLE IF NOT EXISTS academy_admin_audit (
+ action_id TEXT PRIMARY KEY,
+ action_type TEXT NOT NULL,
+ certificate_id TEXT,
+ enrollment_id TEXT,
+ reason TEXT NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_academy_admin_audit_created ON academy_admin_audit(created_at);
