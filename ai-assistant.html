@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="https://starlinkmasters.co.ke/ai-assistant.html">
+<meta name="description" content="Chat with STARLINK AI for guidance on phone and computer repairs, digital services and technical problems. Upload a device photo for a preliminary visual assessment.">
+<meta name="theme-color" content="#082b59"><title>STARLINK AI Assistant | STARLINK MASTERS Kenya</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css">
+<script src="script.js" defer></script><script src="ai-assistant.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+<a class="brand" href="/" aria-label="STARLINK MASTERS home"><img class="brand-logo" src="starlink-logo.webp" alt="STARLINK MASTERS logo" width="1200" height="1272"><span><strong>STARLINK MASTERS</strong><small>Technology • Training • Business Solutions</small></span></a>
+<button class="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+<nav class="main-nav" aria-label="Main navigation"><a href="services.html">Services</a><a href="ai-assistant.html" aria-current="page">AI Assistant</a><a href="academy.html">Academy</a><a href="about.html">About</a><a href="/#contact">Contact</a></nav>
+</header>
+<main>
+<section class="page-hero"><p class="eyebrow">YOUR DIGITAL SUPPORT DESK</p><h1>Meet <span>STARLINK AI</span>.</h1><p>Ask about phone and computer repairs, networking, digital services and training. Attach a clear photo of a damaged phone, computer or other device for an initial visual assessment.</p></section>
+<section class="ai-chat-shell" aria-label="STARLINK AI customer chat"><div class="ai-chat-card">
+<div class="ai-chat-head"><h2>STARLINK AI Assistant</h2><p>Online support for STARLINK MASTERS customers</p></div>
+<div class="ai-chat-log" id="ai-chat-log" role="log" aria-live="polite"><div class="ai-bubble assistant">Hello! Welcome to STARLINK MASTERS. How can I help today? Describe a problem or attach a device photo.</div></div>
+<form class="ai-chat-form" id="ai-chat-form"><div class="ai-image-preview" id="ai-image-preview" hidden></div>
+<textarea id="ai-message" maxlength="4000" placeholder="Describe your question or device problem..." aria-label="Your message"></textarea>
+<div class="ai-chat-actions"><label class="ai-upload-label">Attach a photo <input id="ai-image" type="file" accept="image/jpeg,image/png,image/webp"></label><button id="ai-send" type="submit">Send message</button></div>
+<p class="ai-chat-status" id="ai-chat-status" role="status"></p>
+<p class="ai-chat-note">JPEG, PNG or WebP images up to 4 MB. AI feedback is preliminary and cannot confirm hidden/internal damage. Avoid uploading identity documents, payment details or other sensitive information.</p>
+</form></div></section>
+</main>
+<footer class="site-footer"><span>© <span id="year"></span> STARLINK MASTERS. All rights reserved.</span><span>MJONIS SERVICE PROVIDERS</span></footer>
+</body></html>
