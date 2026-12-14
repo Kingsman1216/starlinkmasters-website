@@ -574,12 +574,129 @@ function constantTimeEqual(a,b){
  let diff=left.length^right.length;const length=Math.max(left.length,right.length);
  for(let i=0;i<length;i++)diff|=(left[i]||0)^(right[i]||0);return diff===0;
 }
+
+async function hashAdminPassword(password,salt){
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:210000,hash:"SHA-256"},key,256);
+ return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function hashAdminToken(token){
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+ return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function randomAdminToken(){const bytes=crypto.getRandomValues(new Uint8Array(32));return btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+function validAdminPassword(p){return typeof p==="string"&&p.length>=12&&p.length<=128}
+async function getAdminActor(request,env){
+ const auth=request.headers.get("Authorization")||"",token=auth.startsWith("Bearer ")?auth.slice(7):"";
+ if(!token)return null;
+ if(env.ACADEMY_ADMIN_TOKEN&&constantTimeEqual(token,env.ACADEMY_ADMIN_TOKEN))return {id:"legacy-root",email:"starlinkmasters@gmail.com",role:"super_admin",legacy:true};
+ const tokenHash=await hashAdminToken(token);
+ const row=await env.DB.prepare("SELECT u.admin_id,u.email,u.full_name,u.role,u.status,s.session_id FROM admin_sessions s JOIN admin_users u ON u.admin_id=s.admin_id WHERE s.token_hash=? AND s.expires_at> CURRENT_TIMESTAMP AND u.status='active'").bind(tokenHash).first();
+ if(!row)return null;
+ return row;
+}
+async function requireAdmin(request,env,roles=[]){
+ const actor=await getAdminActor(request,env);
+ if(!actor)return {error:"Administrator authentication failed.",status:401};
+ if(roles.length&&!roles.includes(actor.role))return {error:"Your administrator role does not have permission for this action.",status:403};
+ return {actor};
+}
+async function adminAudit(env,actor,action,target,details=""){
+ await env.DB.prepare("INSERT INTO admin_audit_logs (log_id,admin_id,admin_email,action,target,details,created_at) VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP)")
+ .bind(crypto.randomUUID(),actor?.id||"system",actor?.email||"system",action,target||"",String(details).slice(0,1000)).run();
+}
+async function handleAdminAuth(request,env,origin,json){
+ if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
+ const path=new URL(request.url).pathname;
+ if(path==="/api/admin/auth/login"&&request.method==="POST"){
+  let body;try{body=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
+  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
+  const user=await env.DB.prepare("SELECT admin_id,email,full_name,role,status,password_hash,password_salt FROM admin_users WHERE email=?").bind(email).first();
+  if(!user||user.status!=="active"||!constantTimeEqual(await hashAdminPassword(password,user.password_salt||""),user.password_hash||""))return json({error:"Email or password is incorrect."},401,origin);
+  const session=randomAdminToken(),sessionHash=await hashAdminToken(session);
+  await env.DB.prepare("INSERT INTO admin_sessions (session_id,admin_id,token_hash,expires_at,created_at) VALUES (?,?,?,datetime('now','+12 hours'),CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),user.admin_id,sessionHash).run();
+  await env.DB.prepare("UPDATE admin_users SET last_login_at=CURRENT_TIMESTAMP WHERE admin_id=?").bind(user.admin_id).run();
+  await adminAudit(env,{id:user.admin_id,email:user.email},"login",user.admin_id);
+  return json({success:true,token:session,admin:{email:user.email,name:user.full_name,role:user.role},expiresIn:43200},200,origin);
+ }
+ if(path==="/api/admin/auth/bootstrap"&&request.method==="POST"){
+  const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_users").first();
+  if(Number(count?.n||0)>0)return json({error:"Initial administrator setup has already been completed."},409,origin);
+  let body;try{body=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
+  const auth=request.headers.get("Authorization")||"",supplied=auth.startsWith("Bearer ")?auth.slice(7):"";
+  if(!env.ACADEMY_ADMIN_TOKEN||!constantTimeEqual(supplied,env.ACADEMY_ADMIN_TOKEN))return json({error:"Existing owner credential is required for first-time setup."},401,origin);
+  const email=String(body.email||"").trim().toLowerCase(),name=String(body.name||"").trim(),password=String(body.password||"");
+  if(email!=="starlinkmasters@gmail.com")return json({error:"The first Super Administrator must use starlinkmasters@gmail.com."},400,origin);
+  if(!name||name.length>100||!validAdminPassword(password))return json({error:"Enter a name and a password of 12–128 characters."},400,origin);
+  const salt=randomAdminToken(),hash=await hashAdminPassword(password,salt),id=crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO admin_users (admin_id,email,full_name,role,status,password_hash,password_salt,created_at,updated_at) VALUES (?,?,?,'super_admin','active',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,email,name,hash,salt).run();
+  const session=randomAdminToken(),sessionHash=await hashAdminToken(session);
+  await env.DB.prepare("INSERT INTO admin_sessions (session_id,admin_id,token_hash,expires_at,created_at) VALUES (?,?,?,datetime('now','+12 hours'),CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),id,sessionHash).run();
+  await adminAudit(env,{id,email},"bootstrap_super_admin",id);
+  return json({success:true,token:session,admin:{email,name,role:"super_admin"},expiresIn:43200},201,origin);
+ }
+ if(path==="/api/admin/auth/change-password"&&request.method==="POST"){
+  const auth=await requireAdmin(request,env);if(auth.error)return json({error:auth.error},auth.status,origin);
+  let body;try{body=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
+  const actor=auth.actor;if(actor.legacy)return json({error:"Complete Super Administrator setup before changing to password-based access."},409,origin);
+  const user=await env.DB.prepare("SELECT password_hash,password_salt FROM admin_users WHERE admin_id=?").bind(actor.admin_id).first();
+  if(!constantTimeEqual(await hashAdminPassword(String(body.currentPassword||""),user.password_salt),user.password_hash))return json({error:"Current password is incorrect."},401,origin);
+  const next=String(body.newPassword||"");if(!validAdminPassword(next))return json({error:"New password must be 12–128 characters."},400,origin);
+  const salt=randomAdminToken(),hash=await hashAdminPassword(next,salt);
+  await env.DB.prepare("UPDATE admin_users SET password_hash=?,password_salt=?,updated_at=CURRENT_TIMESTAMP WHERE admin_id=?").bind(hash,salt,actor.admin_id).run();
+  await env.DB.prepare("DELETE FROM admin_sessions WHERE admin_id=?").bind(actor.admin_id).run();
+  await adminAudit(env,actor,"change_password",actor.admin_id);
+  const session=randomAdminToken();await env.DB.prepare("INSERT INTO admin_sessions (session_id,admin_id,token_hash,expires_at,created_at) VALUES (?,?,?,datetime('now','+12 hours'),CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),actor.admin_id,await hashAdminToken(session)).run();
+  return json({success:true,token:session,message:"Password updated. Other sessions have been signed out."},200,origin);
+ }
+ if(path==="/api/admin/auth/logout"&&request.method==="POST"){
+  const auth=await requireAdmin(request,env);if(auth.error)return json({success:true},200,origin);
+  if(!auth.actor.legacy)await env.DB.prepare("DELETE FROM admin_sessions WHERE session_id=?").bind(auth.actor.session_id).run();
+  return json({success:true},200,origin);
+ }
+ if(path==="/api/admin/auth/me"&&request.method==="GET"){
+  const auth=await requireAdmin(request,env);if(auth.error)return json({error:auth.error},auth.status,origin);
+  const a=auth.actor;return json({admin:{email:a.email,name:a.full_name||"Super Administrator",role:a.role}},200,origin);
+ }
+ if(path.startsWith("/api/admin/users")){
+  const auth=await requireAdmin(request,env,["super_admin"]);if(auth.error)return json({error:auth.error},auth.status,origin);
+  const actor=auth.actor;
+  if(path==="/api/admin/users"&&request.method==="GET"){
+   const rows=await env.DB.prepare("SELECT admin_id,email,full_name,role,status,created_at,last_login_at FROM admin_users ORDER BY created_at").all();
+   return json({admins:rows.results||[]},200,origin);
+  }
+  if(path==="/api/admin/users"&&request.method==="POST"){
+   let b;try{b=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
+   const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),role=String(b.role||"").trim(),password=String(b.password||"");
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!name||name.length>100||!["finance_admin","academic_admin","support_admin"].includes(role)||!validAdminPassword(password))return json({error:"Provide a valid email, name, permitted role and password of at least 12 characters."},400,origin);
+   const exists=await env.DB.prepare("SELECT admin_id FROM admin_users WHERE email=?").bind(email).first();if(exists)return json({error:"An administrator with that email already exists."},409,origin);
+   const salt=randomAdminToken(),hash=await hashAdminPassword(password,salt),id=crypto.randomUUID();
+   await env.DB.prepare("INSERT INTO admin_users (admin_id,email,full_name,role,status,password_hash,password_salt,created_at,updated_at) VALUES (?,?,?,?, 'active',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,email,name,role,hash,salt).run();
+   await adminAudit(env,actor,"create_admin",id,role);
+   return json({success:true,admin:{admin_id:id,email,full_name:name,role,status:"active"}},201,origin);
+  }
+  const match=path.match(/^\/api\/admin\/users\/([a-f0-9-]+)$/i);if(match&&request.method==="PATCH"){
+   let b;try{b=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
+   const target=await env.DB.prepare("SELECT admin_id,email,role,status FROM admin_users WHERE admin_id=?").bind(match[1]).first();if(!target)return json({error:"Administrator not found."},404,origin);
+   if(target.admin_id===actor.id)return json({error:"You cannot change your own role or access status."},400,origin);
+   const role=b.role===undefined?target.role:String(b.role),status=b.status===undefined?target.status:String(b.status);
+   if(!["super_admin","finance_admin","academic_admin","support_admin"].includes(role)||!["active","suspended","revoked"].includes(status))return json({error:"Invalid role or status."},400,origin);
+   if(target.role==="super_admin"&&(role!=="super_admin"||status!=="active")){
+    const n=await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_users WHERE role='super_admin' AND status='active'").first();
+    if(Number(n?.n||0)<=1)return json({error:"The last active Super Administrator cannot be demoted or disabled."},409,origin);
+   }
+   await env.DB.prepare("UPDATE admin_users SET role=?,status=?,updated_at=CURRENT_TIMESTAMP WHERE admin_id=?").bind(role,status,target.admin_id).run();
+   if(status!=="active"||role!==target.role)await env.DB.prepare("DELETE FROM admin_sessions WHERE admin_id=?").bind(target.admin_id).run();
+   await adminAudit(env,actor,"update_admin",target.admin_id,"role="+role+"; status="+status);
+   return json({success:true},200,origin);
+  }
+ }
+ return json({error:"Not found."},404,origin);
+}
+
 async function handleAdminDashboard(request,env,origin,json){
  if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
- const expected=env.ACADEMY_ADMIN_TOKEN,authorization=request.headers.get("Authorization")||"";
- const supplied=authorization.startsWith("Bearer ")?authorization.slice(7):"";
- if(!expected)return json({error:"Admin access is not configured. Set the ACADEMY_ADMIN_TOKEN Worker secret."},503,origin);
- if(!constantTimeEqual(supplied,expected))return json({error:"Administrator authentication failed."},401,origin);
+ const auth=await requireAdmin(request,env);if(auth.error)return json({error:auth.error},auth.status,origin);
  const url=new URL(request.url),raw=Number(url.searchParams.get("days")||30);
  const days=[7,30,90,365,0].includes(raw)?raw:30,cutoff=days?"-"+days+" days":null;
  const where=cutoff?"WHERE p.created_at >= datetime('now', ?)":"";
@@ -616,10 +733,7 @@ async function handleAdminDashboard(request,env,origin,json){
 // Certificate revocation endpoint: admin-authenticated, audited and non-public. Migration replay is safe.
 async function handleAdminCertificateRevoke(request,env,origin,json){
  if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
- const expected=env.ACADEMY_ADMIN_TOKEN,authorization=request.headers.get("Authorization")||"";
- const supplied=authorization.startsWith("Bearer ")?authorization.slice(7):"";
- if(!expected)return json({error:"Admin access is not configured."},503,origin);
- if(!constantTimeEqual(supplied,expected))return json({error:"Administrator authentication failed."},401,origin);
+ const auth=await requireAdmin(request,env,["super_admin","academic_admin"]);if(auth.error)return json({error:auth.error},auth.status,origin);
  let input;try{input=await request.json()}catch{return json({error:"Request body must be valid JSON."},400,origin)}
  const certificateId=String(input.certificateId||"").trim();
  const reason=String(input.reason||"").trim().replace(/\s+/g," ");
@@ -672,6 +786,9 @@ export default {
     }
     if (url.pathname === "/api/mpesa/callback" && request.method === "POST") {
       return handleCallback(request, env);
+    }
+    if (url.pathname.startsWith("/api/admin/auth/") || url.pathname === "/api/admin/users" || /^\/api\/admin\/users\//.test(url.pathname)) {
+      return handleAdminAuth(request, env, origin, json);
     }
     if (url.pathname === "/api/admin/dashboard" && request.method === "GET") {
       return handleAdminDashboard(request, env, origin, json);
