@@ -1,10 +1,21 @@
 (() => {
 const API="https://starlink-ai-api.oderajo.workers.dev/public/ai/chat";
-const log=document.getElementById("ai-chat-log"),form=document.getElementById("ai-chat-form"),input=document.getElementById("ai-message"),fileInput=document.getElementById("ai-image"),cameraInput=document.getElementById("ai-camera"),preview=document.getElementById("ai-image-preview"),send=document.getElementById("ai-send"),status=document.getElementById("ai-chat-status");
-if(!log||!form||!input||!fileInput||!cameraInput||!preview||!send||!status)return;
+const log=document.getElementById("ai-chat-log"),form=document.getElementById("ai-chat-form"),input=document.getElementById("ai-message"),fileInput=document.getElementById("ai-image"),cameraInput=document.getElementById("ai-camera"),preview=document.getElementById("ai-image-preview"),send=document.getElementById("ai-send"),voice=document.getElementById("ai-voice"),status=document.getElementById("ai-chat-status");
+if(!log||!form||!input||!fileInput||!cameraInput||!preview||!send||!voice||!status)return;
 // Explicitly request the rear camera on mobile browsers; also normalizes older cached HTML.
 cameraInput.setAttribute("accept","image/*");cameraInput.setAttribute("capture","environment");
 let imageData="",imageName="",conversationId="";
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null,voiceActive=false;
+if(!SpeechRecognition){voice.disabled=true;voice.title="Voice typing is not supported in this browser. Try Chrome.";voice.textContent="🎙 Voice unavailable";}
+else{
+  recognition=new SpeechRecognition();recognition.lang="en-KE";recognition.continuous=false;recognition.interimResults=true;
+  recognition.onstart=()=>{voiceActive=true;voice.textContent="■ Stop speaking";voice.setAttribute("aria-pressed","true");status.textContent="Listening… speak clearly. Your words will appear in the message box.";};
+  recognition.onresult=event=>{let finalText="",interimText="";for(let i=event.resultIndex;i<event.results.length;i++){const part=event.results[i][0].transcript;if(event.results[i].isFinal)finalText+=part;else interimText+=part;}if(finalText){input.value=(input.value.trim()?input.value.trim()+" ":"")+finalText.trim();input.dispatchEvent(new Event("input",{bubbles:true}));}if(interimText)status.textContent="Hearing: "+interimText;};
+  recognition.onerror=event=>{status.textContent=event.error==="not-allowed"?"Microphone permission was denied. Allow microphone access in your browser settings.":event.error==="no-speech"?"No speech detected. Tap Speak and try again.":"Voice recognition error: "+event.error+". You can type your message instead.";};
+  recognition.onend=()=>{voiceActive=false;voice.textContent="🎙 Speak";voice.setAttribute("aria-pressed","false");if(status.textContent==="Listening… speak clearly. Your words will appear in the message box.")status.textContent="Voice input finished. Review your words, then send your message.";};
+  voice.addEventListener("click",()=>{if(voiceActive){recognition.stop();return;}try{recognition.start();}catch(error){status.textContent="Voice recognition could not start. Please try again.";}}); 
+}
 try{conversationId=localStorage.getItem("starlink_ai_public_conversation")||"";}catch{}
 function bubble(text,who,image){const node=document.createElement("div");node.className="ai-bubble "+who;node.textContent=text;if(image){const img=document.createElement("img");img.src=image;img.alt="Image attached to customer message";node.appendChild(img);}log.appendChild(node);log.scrollTop=log.scrollHeight;}
 function clearImage(){imageData="";imageName="";fileInput.value="";cameraInput.value="";preview.replaceChildren();preview.hidden=true;}
