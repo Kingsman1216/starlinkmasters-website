@@ -607,8 +607,8 @@ async function handleAdminDashboard(request,env,origin,json){
  "COUNT(DISTINCT CASE WHEN p.status='paid' THEN p.phone END) AS paid_students,"+
  "COALESCE(SUM(CASE WHEN p.status='paid' THEN COALESCE(p.paid_amount,p.amount) ELSE 0 END),0) AS revenue,"+
  "COUNT(DISTINCT CASE WHEN e.status='active' THEN e.enrollment_id END) AS active_enrollments,"+
- "COUNT(DISTINCT la.enrollment_id) AS learners_with_lesson_access FROM payment_orders p "+
- "LEFT JOIN course_enrollments e ON e.order_id=p.order_id LEFT JOIN lesson_access_events la ON la.enrollment_id=e.enrollment_id "+
+ "(SELECT COUNT(DISTINCT la.enrollment_id) FROM lesson_access_events la INNER JOIN course_enrollments e2 ON e2.enrollment_id=la.enrollment_id INNER JOIN payment_orders p2 ON p2.order_id=e2.order_id WHERE p2.course_name=p.course_name) AS learners_with_lesson_access FROM payment_orders p "+
+ "LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+
  where+" GROUP BY p.course_name ORDER BY revenue DESC";
  const courses=await env.DB.prepare(coursesSql).bind(...(cutoff?[cutoff]:[])).all();
  return json({generatedAt:new Date().toISOString(),periodDays:days,summary:summary||{},courses:courses.results||[],students:students.results||[]},200,origin);
