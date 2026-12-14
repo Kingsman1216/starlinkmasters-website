@@ -216,6 +216,7 @@ async function openCourse(course,card,phone,receipt,button){
     const lessonButtons=[];
     const selectLesson=index=>{
       const lesson=lessons[index];lessonButtons.forEach((item,i)=>{item.classList.toggle("selected",i===index);item.setAttribute("aria-current",i===index?"step":"false")});
+      fetch(API_BASE+"/api/lesson-access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,receipt,courseName:course.courseName,lessonId:lesson.lesson_id})}).catch(()=>{});
       main.replaceChildren();
       const top=make("div","lesson-main-top");
       top.append(make("span","lesson-kicker",lesson.module_title),make("span","lesson-counter","Lesson "+(index+1)+" of "+lessons.length));
