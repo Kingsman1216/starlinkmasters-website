@@ -763,7 +763,22 @@ async function handleAdminDashboard(request,env,origin,json){
  "LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+
  where+" GROUP BY p.course_name ORDER BY revenue DESC";
  const courses=await env.DB.prepare(coursesSql).bind(...(cutoff?[cutoff,cutoff]:[])).all();
- return json({generatedAt:new Date().toISOString(),periodDays:days,summary:summary||{},courses:courses.results||[],students:students.results||[]},200,origin);
+ const role=auth.actor.role;
+ let safeSummary=summary||{},safeCourses=courses.results||[],safeStudents=students.results||[];
+ if(role==="finance_admin"){
+  safeSummary={paid_students:safeSummary.paid_students||0,revenue:safeSummary.revenue||0,active_enrollments:safeSummary.active_enrollments||0};
+  safeCourses=safeCourses.map(x=>({course_name:x.course_name,paid_transactions:x.paid_transactions,paid_students:x.paid_students,revenue:x.revenue,active_enrollments:x.active_enrollments}));
+  safeStudents=safeStudents.map(x=>({phone:x.phone,course_name:x.course_name,amount:x.amount,paid_amount:x.paid_amount,payment_status:x.payment_status,mpesa_receipt:x.mpesa_receipt,payment_date:x.payment_date,enrollment_status:x.enrollment_status}));
+ }else if(role==="academic_admin"){
+  safeSummary={active_enrollments:safeSummary.active_enrollments||0,active_learners:safeSummary.active_learners||0,lesson_accesses:safeSummary.lesson_accesses||0,learner_logins:safeSummary.learner_logins||0};
+  safeCourses=safeCourses.map(x=>({course_name:x.course_name,active_enrollments:x.active_enrollments,learners_with_lesson_access:x.learners_with_lesson_access}));
+  safeStudents=safeStudents.map(x=>({phone:x.phone,course_name:x.course_name,enrollment_status:x.enrollment_status,completed_lessons:x.completed_lessons,total_lessons:x.total_lessons,progress_percent:x.progress_percent,lesson_accesses:x.lesson_accesses,last_accessed:x.last_accessed,certificate_id:x.certificate_id,learner_name:x.learner_name,certificate_issued:x.certificate_issued,certificate_revoked_at:x.certificate_revoked_at,certificate_revoked_reason:x.certificate_revoked_reason}));
+ }else if(role==="support_admin"){
+  safeSummary={active_enrollments:safeSummary.active_enrollments||0,active_learners:safeSummary.active_learners||0,lesson_accesses:safeSummary.lesson_accesses||0};
+  safeCourses=safeCourses.map(x=>({course_name:x.course_name,active_enrollments:x.active_enrollments,learners_with_lesson_access:x.learners_with_lesson_access}));
+  safeStudents=safeStudents.map(x=>({phone:x.phone,course_name:x.course_name,enrollment_status:x.enrollment_status,completed_lessons:x.completed_lessons,total_lessons:x.total_lessons,progress_percent:x.progress_percent,lesson_accesses:x.lesson_accesses,last_accessed:x.last_accessed}));
+ }
+ return json({generatedAt:new Date().toISOString(),periodDays:days,role,summary:safeSummary,courses:safeCourses,students:safeStudents},200,origin);
 }
 // Certificate revocation endpoint: admin-authenticated, audited and non-public. Migration replay is safe.
 async function handleAdminCertificateRevoke(request,env,origin,json){
