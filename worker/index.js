@@ -629,10 +629,13 @@ async function handleAdminAuth(request,env,origin,json){
   if(email!=="starlinkmasters@gmail.com")return json({error:"The first Super Administrator must use starlinkmasters@gmail.com."},400,origin);
   if(!name||name.length>100||!validAdminPassword(password))return json({error:"Enter a name and a password of 12–128 characters."},400,origin);
   const salt=randomAdminToken(),hash=await hashAdminPassword(password,salt),id=crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO admin_users (admin_id,email,full_name,role,status,password_hash,password_salt,created_at,updated_at) VALUES (?,?,?,'super_admin','active',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,email,name,hash,salt).run();
-  const session=randomAdminToken(),sessionHash=await hashAdminToken(session);
-  await env.DB.prepare("INSERT INTO admin_sessions (session_id,admin_id,token_hash,expires_at,created_at) VALUES (?,?,?,datetime('now','+12 hours'),CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),id,sessionHash).run();
-  await adminAudit(env,{id,email},"bootstrap_super_admin",id);
+  const session=randomAdminToken(),sessionHash=await hashAdminToken(session),sessionId=crypto.randomUUID();
+  // D1 batch is transactional: never leave a half-created administrator if a later write fails.
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO admin_users (admin_id,email,full_name,role,status,password_hash,password_salt,created_at,updated_at) VALUES (?,?,?,'super_admin','active',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,email,name,hash,salt),
+   env.DB.prepare("INSERT INTO admin_sessions (session_id,admin_id,token_hash,expires_at,created_at) VALUES (?,?,?,datetime('now','+12 hours'),CURRENT_TIMESTAMP)").bind(sessionId,id,sessionHash),
+   env.DB.prepare("INSERT INTO admin_audit_logs (log_id,admin_id,admin_email,action,target,details,created_at) VALUES (?,?,?,'bootstrap_super_admin',?,'',CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),id,email,id)
+  ]);
   return json({success:true,token:session,admin:{email,name,role:"super_admin"},expiresIn:43200},201,origin);
  }
 
@@ -814,8 +817,9 @@ async function handleLessonAccess(request,env,origin){
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
+    try {
+    const url = new URL(request.url);
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
@@ -877,5 +881,18 @@ export default {
       return handleOrderStatus(request, env, origin);
     }
     return json({ error: "Not found." }, 404, origin);
+    } catch (error) {
+      const requestId = crypto.randomUUID();
+      // Keep the browser's CORS contract intact even for unexpected Worker/D1 failures.
+      console.error("Academy API request failed", {
+        requestId,
+        path: new URL(request.url).pathname,
+        message: String(error?.message || error).slice(0, 500)
+      });
+      return json({
+        error: "The Academy service encountered an internal error. Please retry shortly.",
+        requestId
+      }, 500, origin);
+    }
   }
 };
