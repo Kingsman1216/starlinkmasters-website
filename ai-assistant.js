@@ -2,6 +2,8 @@
 const API="https://starlink-ai-api.oderajo.workers.dev/public/ai/chat";
 const log=document.getElementById("ai-chat-log"),form=document.getElementById("ai-chat-form"),input=document.getElementById("ai-message"),fileInput=document.getElementById("ai-image"),cameraInput=document.getElementById("ai-camera"),preview=document.getElementById("ai-image-preview"),send=document.getElementById("ai-send"),status=document.getElementById("ai-chat-status");
 if(!log||!form||!input||!fileInput||!cameraInput||!preview||!send||!status)return;
+// Explicitly request the rear camera on mobile browsers; also normalizes older cached HTML.
+cameraInput.setAttribute("accept","image/*");cameraInput.setAttribute("capture","environment");
 let imageData="",imageName="",conversationId="";
 try{conversationId=localStorage.getItem("starlink_ai_public_conversation")||"";}catch{}
 function bubble(text,who,image){const node=document.createElement("div");node.className="ai-bubble "+who;node.textContent=text;if(image){const img=document.createElement("img");img.src=image;img.alt="Image attached to customer message";node.appendChild(img);}log.appendChild(node);log.scrollTop=log.scrollHeight;}
