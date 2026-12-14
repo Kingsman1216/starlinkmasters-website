@@ -296,15 +296,21 @@ async function handleLearnerAccess(request, env, origin) {
   }
 
   const result = await env.DB.prepare(
-    "SELECT e.course_name, e.status, e.content_status, e.created_at FROM course_enrollments e INNER JOIN payment_orders p ON p.order_id = e.order_id WHERE p.phone = ? AND p.mpesa_receipt = ? AND p.status = 'paid' AND e.status = 'active' ORDER BY e.created_at DESC"
+    "SELECT e.enrollment_id, e.course_name, e.status, e.content_status, e.created_at FROM course_enrollments e INNER JOIN payment_orders p ON p.order_id = e.order_id WHERE p.phone = ? AND p.mpesa_receipt = ? AND p.status = 'paid' AND e.status = 'active' ORDER BY e.created_at DESC"
   ).bind(phone, receipt).all();
 
   const enrollments = (result.results || []).map(enrollment => ({
+    enrollmentId: enrollment.enrollment_id,
     courseName: enrollment.course_name,
     status: enrollment.status,
     contentStatus: enrollment.content_status,
     enrolledAt: enrollment.created_at
   }));
+
+  for (const enrollment of (result.results || [])) {
+    await env.DB.prepare('INSERT INTO learner_access_events (event_id,enrollment_id,accessed_at) VALUES (?,?,CURRENT_TIMESTAMP)')
+      .bind(crypto.randomUUID(), enrollment.enrollment_id).run();
+  }
 
   return json({
     learner: { phone },
@@ -562,6 +568,65 @@ async function handleCertificateVerify(request, env, origin, json) {
   return json({ valid:true, certificate },200,origin);
 }
 
+
+function constantTimeEqual(a,b){
+ const left=new TextEncoder().encode(String(a||"")),right=new TextEncoder().encode(String(b||""));
+ let diff=left.length^right.length;const length=Math.max(left.length,right.length);
+ for(let i=0;i<length;i++)diff|=(left[i]||0)^(right[i]||0);return diff===0;
+}
+async function handleAdminDashboard(request,env,origin,json){
+ if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
+ const expected=env.ACADEMY_ADMIN_TOKEN,authorization=request.headers.get("Authorization")||"";
+ const supplied=authorization.startsWith("Bearer ")?authorization.slice(7):"";
+ if(!expected)return json({error:"Admin access is not configured. Set the ACADEMY_ADMIN_TOKEN Worker secret."},503,origin);
+ if(!constantTimeEqual(supplied,expected))return json({error:"Administrator authentication failed."},401,origin);
+ const url=new URL(request.url),raw=Number(url.searchParams.get("days")||30);
+ const days=[7,30,90,365,0].includes(raw)?raw:30,cutoff=days?"-"+days+" days":null;
+ const where=cutoff?"WHERE p.created_at >= datetime(?)":"";
+ const summarySql="SELECT COUNT(DISTINCT CASE WHEN p.status='paid' THEN p.phone END) AS paid_students,"+
+ "COUNT(CASE WHEN p.status='paid' THEN 1 END) AS paid_transactions,"+
+ "COALESCE(SUM(CASE WHEN p.status='paid' THEN COALESCE(p.paid_amount,p.amount) ELSE 0 END),0) AS revenue,"+
+ "COUNT(DISTINCT CASE WHEN e.status='active' THEN e.enrollment_id END) AS active_enrollments,"+
+ "(SELECT COUNT(*) FROM lesson_access_events la "+(cutoff?"WHERE la.accessed_at >= datetime(?)":"")+") AS lesson_accesses,"+
+ "(SELECT COUNT(DISTINCT la.enrollment_id) FROM lesson_access_events la "+(cutoff?"WHERE la.accessed_at >= datetime(?)":"")+") AS active_learners,"+
+ "(SELECT COUNT(*) FROM learner_access_events le "+(cutoff?"WHERE le.accessed_at >= datetime(?)":"")+") AS learner_logins "+
+ "FROM payment_orders p LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+where;
+ const summary=await env.DB.prepare(summarySql).bind(...(cutoff?[cutoff,cutoff,cutoff,cutoff]:[])).first();
+ const studentsSql="SELECT p.order_id,p.phone,p.course_name,p.amount,p.paid_amount,p.status AS payment_status,p.mpesa_receipt,"+
+ "p.created_at AS payment_date,e.enrollment_id,e.status AS enrollment_status,e.created_at AS enrolled_at,"+
+ "COALESCE(lt.total_lessons,0) AS total_lessons,COALESCE(lp.completed_lessons,0) AS completed_lessons,"+
+ "CASE WHEN COALESCE(lt.total_lessons,0)=0 THEN 0 ELSE ROUND(100.0*COALESCE(lp.completed_lessons,0)/lt.total_lessons) END AS progress_percent,"+
+ "COALESCE(la.access_count,0) AS lesson_accesses,la.last_accessed,c.issued_at AS certificate_issued "+
+ "FROM payment_orders p LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+
+ "LEFT JOIN (SELECT course_name,COUNT(*) AS total_lessons FROM course_lessons WHERE status='published' GROUP BY course_name) lt ON lt.course_name=p.course_name "+
+ "LEFT JOIN (SELECT enrollment_id,COUNT(*) AS completed_lessons FROM lesson_progress WHERE completed_at IS NOT NULL GROUP BY enrollment_id) lp ON lp.enrollment_id=e.enrollment_id "+
+ "LEFT JOIN (SELECT enrollment_id,COUNT(*) AS access_count,MAX(accessed_at) AS last_accessed FROM lesson_access_events GROUP BY enrollment_id) la ON la.enrollment_id=e.enrollment_id "+
+ "LEFT JOIN course_certificates c ON c.enrollment_id=e.enrollment_id AND c.revoked_at IS NULL "+where+" ORDER BY p.created_at DESC LIMIT 250";
+ const students=await env.DB.prepare(studentsSql).bind(...(cutoff?[cutoff]:[])).all();
+ const coursesSql="SELECT p.course_name,COUNT(CASE WHEN p.status='paid' THEN 1 END) AS paid_transactions,"+
+ "COUNT(DISTINCT CASE WHEN p.status='paid' THEN p.phone END) AS paid_students,"+
+ "COALESCE(SUM(CASE WHEN p.status='paid' THEN COALESCE(p.paid_amount,p.amount) ELSE 0 END),0) AS revenue,"+
+ "COUNT(DISTINCT CASE WHEN e.status='active' THEN e.enrollment_id END) AS active_enrollments,"+
+ "COUNT(DISTINCT la.enrollment_id) AS learners_with_lesson_access FROM payment_orders p "+
+ "LEFT JOIN course_enrollments e ON e.order_id=p.order_id LEFT JOIN lesson_access_events la ON la.enrollment_id=e.enrollment_id "+
+ where+" GROUP BY p.course_name ORDER BY revenue DESC";
+ const courses=await env.DB.prepare(coursesSql).bind(...(cutoff?[cutoff]:[])).all();
+ return json({generatedAt:new Date().toISOString(),periodDays:days,summary:summary||{},courses:courses.results||[],students:students.results||[]},200,origin);
+}
+async function handleLessonAccess(request,env,origin){
+ if(!env.DB)return json({error:"Learner database is not configured."},503,origin);
+ let input;try{input=await request.json();}catch{return json({error:"Request body must be valid JSON."},400,origin);}
+ const phone=normalizePhone(input.phone),receipt=String(input.receipt||"").trim().toUpperCase();
+ const courseName=String(input.courseName||"").trim(),lessonId=String(input.lessonId||"").trim();
+ if(!phone||!validReceipt(receipt)||!COURSE_NAMES.has(courseName)||!lessonId)return json({error:"Invalid learner, course or lesson details."},400,origin);
+ const enrollment=await verifiedEnrollment(env,phone,receipt,courseName);
+ if(!enrollment)return json({error:"This receipt does not verify an active enrolment in that course."},403,origin);
+ const lesson=await env.DB.prepare("SELECT lesson_id FROM course_lessons WHERE lesson_id=? AND course_name=? AND status='published'").bind(lessonId,courseName).first();
+ if(!lesson)return json({error:"Published lesson not found."},404,origin);
+ await env.DB.prepare("INSERT INTO lesson_access_events (event_id,enrollment_id,lesson_id,accessed_at) VALUES (?,?,?,CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),enrollment.enrollment_id,lessonId).run();
+ return json({success:true},200,origin);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -572,7 +637,7 @@ export default {
         headers: {
           "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "https://starlinkmasters.co.ke",
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization",
           "Access-Control-Max-Age": "86400"
         }
       });
@@ -586,6 +651,12 @@ export default {
     }
     if (url.pathname === "/api/mpesa/callback" && request.method === "POST") {
       return handleCallback(request, env);
+    }
+    if (url.pathname === "/api/admin/dashboard" && request.method === "GET") {
+      return handleAdminDashboard(request, env, origin, json);
+    }
+    if (url.pathname === "/api/lesson-access" && request.method === "POST") {
+      return handleLessonAccess(request, env, origin);
     }
     if (url.pathname === "/api/admin/stk-query" && request.method === "GET") {
       return handleDiagnosticStkQuery(request, env, origin);
