@@ -599,7 +599,7 @@ async function handleAdminDashboard(request,env,origin,json){
  "COALESCE(la.access_count,0) AS lesson_accesses,la.last_accessed,c.issued_at AS certificate_issued "+
  "FROM payment_orders p LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+
  "LEFT JOIN (SELECT course_name,COUNT(*) AS total_lessons FROM course_lessons WHERE status='published' GROUP BY course_name) lt ON lt.course_name=p.course_name "+
- "LEFT JOIN (SELECT enrollment_id,COUNT(*) AS completed_lessons FROM lesson_progress WHERE completed_at IS NOT NULL GROUP BY enrollment_id) lp ON lp.enrollment_id=e.enrollment_id "+
+ "LEFT JOIN (SELECT lp.enrollment_id,COUNT(*) AS completed_lessons FROM lesson_progress lp INNER JOIN course_lessons l ON l.lesson_id=lp.lesson_id AND l.status='published' WHERE lp.completed_at IS NOT NULL GROUP BY lp.enrollment_id) lp ON lp.enrollment_id=e.enrollment_id "+
  "LEFT JOIN (SELECT enrollment_id,COUNT(*) AS access_count,MAX(accessed_at) AS last_accessed FROM lesson_access_events GROUP BY enrollment_id) la ON la.enrollment_id=e.enrollment_id "+
  "LEFT JOIN course_certificates c ON c.enrollment_id=e.enrollment_id AND c.revoked_at IS NULL "+where+" ORDER BY p.created_at DESC LIMIT 250";
  const students=await env.DB.prepare(studentsSql).bind(...(cutoff?[cutoff]:[])).all();
