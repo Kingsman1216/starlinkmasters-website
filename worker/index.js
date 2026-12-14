@@ -596,12 +596,12 @@ async function handleAdminDashboard(request,env,origin,json){
  "p.created_at AS payment_date,e.enrollment_id,e.status AS enrollment_status,e.created_at AS enrolled_at,"+
  "COALESCE(lt.total_lessons,0) AS total_lessons,COALESCE(lp.completed_lessons,0) AS completed_lessons,"+
  "CASE WHEN COALESCE(lt.total_lessons,0)=0 THEN 0 ELSE ROUND(100.0*COALESCE(lp.completed_lessons,0)/lt.total_lessons) END AS progress_percent,"+
- "COALESCE(la.access_count,0) AS lesson_accesses,la.last_accessed,c.issued_at AS certificate_issued "+
+ "COALESCE(la.access_count,0) AS lesson_accesses,la.last_accessed,c.certificate_id,c.learner_name,c.issued_at AS certificate_issued,c.revoked_at AS certificate_revoked_at,c.revoked_reason AS certificate_revoked_reason "+
  "FROM payment_orders p LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+
  "LEFT JOIN (SELECT course_name,COUNT(*) AS total_lessons FROM course_lessons WHERE status='published' GROUP BY course_name) lt ON lt.course_name=p.course_name "+
  "LEFT JOIN (SELECT lp.enrollment_id,COUNT(*) AS completed_lessons FROM lesson_progress lp INNER JOIN course_lessons l ON l.lesson_id=lp.lesson_id AND l.status='published' WHERE lp.completed_at IS NOT NULL GROUP BY lp.enrollment_id) lp ON lp.enrollment_id=e.enrollment_id "+
  "LEFT JOIN (SELECT enrollment_id,COUNT(*) AS access_count,MAX(accessed_at) AS last_accessed FROM lesson_access_events GROUP BY enrollment_id) la ON la.enrollment_id=e.enrollment_id "+
- "LEFT JOIN course_certificates c ON c.enrollment_id=e.enrollment_id AND c.revoked_at IS NULL "+where+" ORDER BY p.created_at DESC LIMIT 250";
+ "LEFT JOIN course_certificates c ON c.enrollment_id=e.enrollment_id "+where+" ORDER BY p.created_at DESC LIMIT 250";
  const students=await env.DB.prepare(studentsSql).bind(...(cutoff?[cutoff]:[])).all();
  const coursesSql="SELECT p.course_name,COUNT(CASE WHEN p.status='paid' THEN 1 END) AS paid_transactions,"+
  "COUNT(DISTINCT CASE WHEN p.status='paid' THEN p.phone END) AS paid_students,"+
@@ -612,6 +612,26 @@ async function handleAdminDashboard(request,env,origin,json){
  where+" GROUP BY p.course_name ORDER BY revenue DESC";
  const courses=await env.DB.prepare(coursesSql).bind(...(cutoff?[cutoff,cutoff]:[])).all();
  return json({generatedAt:new Date().toISOString(),periodDays:days,summary:summary||{},courses:courses.results||[],students:students.results||[]},200,origin);
+}
+async function handleAdminCertificateRevoke(request,env,origin,json){
+ if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
+ const expected=env.ACADEMY_ADMIN_TOKEN,authorization=request.headers.get("Authorization")||"";
+ const supplied=authorization.startsWith("Bearer ")?authorization.slice(7):"";
+ if(!expected)return json({error:"Admin access is not configured."},503,origin);
+ if(!constantTimeEqual(supplied,expected))return json({error:"Administrator authentication failed."},401,origin);
+ let input;try{input=await request.json()}catch{return json({error:"Request body must be valid JSON."},400,origin)}
+ const certificateId=String(input.certificateId||"").trim();
+ const reason=String(input.reason||"").trim().replace(/\s+/g," ");
+ if(!certificateId||certificateId.length>64||reason.length<10||reason.length>500)return json({error:"Provide a certificate ID and a reason of 10–500 characters."},400,origin);
+ const certificate=await env.DB.prepare("SELECT certificate_id,enrollment_id,learner_name,course_name,revoked_at FROM course_certificates WHERE certificate_id=?").bind(certificateId).first();
+ if(!certificate)return json({error:"Certificate not found."},404,origin);
+ if(certificate.revoked_at)return json({error:"This certificate has already been revoked."},409,origin);
+ await env.DB.batch([
+  env.DB.prepare("UPDATE course_certificates SET revoked_at=CURRENT_TIMESTAMP,revoked_reason=? WHERE certificate_id=? AND revoked_at IS NULL").bind(reason,certificateId),
+  env.DB.prepare("DELETE FROM lesson_progress WHERE enrollment_id=?").bind(certificate.enrollment_id),
+  env.DB.prepare("INSERT INTO academy_admin_audit (action_id,action_type,certificate_id,enrollment_id,reason,created_at) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)").bind(crypto.randomUUID(),"certificate_revoked",certificateId,certificate.enrollment_id,reason)
+ ]);
+ return json({success:true,certificateId,learnerName:certificate.learner_name,courseName:certificate.course_name,message:"Certificate revoked and recorded course completion cleared."},200,origin);
 }
 async function handleLessonAccess(request,env,origin){
  if(!env.DB)return json({error:"Learner database is not configured."},503,origin);
@@ -654,6 +674,9 @@ export default {
     }
     if (url.pathname === "/api/admin/dashboard" && request.method === "GET") {
       return handleAdminDashboard(request, env, origin, json);
+    }
+    if (url.pathname === "/api/admin/certificates/revoke" && request.method === "POST") {
+      return handleAdminCertificateRevoke(request, env, origin, json);
     }
     if (url.pathname === "/api/lesson-access" && request.method === "POST") {
       return handleLessonAccess(request, env, origin);
