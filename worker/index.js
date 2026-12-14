@@ -613,7 +613,8 @@ async function handleAdminDashboard(request,env,origin,json){
  const courses=await env.DB.prepare(coursesSql).bind(...(cutoff?[cutoff,cutoff]:[])).all();
  return json({generatedAt:new Date().toISOString(),periodDays:days,summary:summary||{},courses:courses.results||[],students:students.results||[]},200,origin);
 }
-// Certificate revocation endpoint: admin-authenticated, audited and non-public. Migration replay is safe.\nasync function handleAdminCertificateRevoke(request,env,origin,json){
+// Certificate revocation endpoint: admin-authenticated, audited and non-public. Migration replay is safe.
+async function handleAdminCertificateRevoke(request,env,origin,json){
  if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
  const expected=env.ACADEMY_ADMIN_TOKEN,authorization=request.headers.get("Authorization")||"";
  const supplied=authorization.startsWith("Bearer ")?authorization.slice(7):"";
