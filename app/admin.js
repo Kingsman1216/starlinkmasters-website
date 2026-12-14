@@ -2,7 +2,7 @@ const API="https://starlink-masters-api.oderajo.workers.dev";
 const $=s=>document.querySelector(s),fmt=n=>"KSh "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:0});
 let token=sessionStorage.getItem("sma_admin_token")||"",records=[],currentAdmin=null;
 function message(el,text){$(el).textContent=text||""}
-function validPassword(p){return p.length>=8&&p.length<=128&&/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/[0-9]/.test(p)&&/[^A-Za-z0-9\\s]/.test(p)}
+function validPassword(p){return p.length>=8&&p.length<=128&&/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/[0-9]/.test(p)&&/[^A-Za-z0-9\s]/.test(p)}
 function checkPassword(p,confirm){if(!validPassword(p))throw new Error("Password must be 8–128 characters and include uppercase, lowercase, a digit and a special character.");if(p!==confirm)throw new Error("The password and confirmation do not match.");}
 function cell(row,value){const td=document.createElement("td");td.textContent=value??"—";row.append(td);return td}
 function pill(row,value){const td=document.createElement("td"),span=document.createElement("span");span.className="pill "+String(value||"").toLowerCase().replace(/[^a-z_]/g,"");span.textContent=value||"—";td.append(span);row.append(td)}
