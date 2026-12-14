@@ -21,7 +21,7 @@ async function load(){
   (data.courses||[]).forEach(item=>{const tr=document.createElement("tr");cell(tr,item.course_name);cell(tr,item.paid_transactions);cell(tr,item.paid_students);cell(tr,fmt(item.revenue));cell(tr,item.active_enrollments);cell(tr,item.learners_with_lesson_access);courses.append(tr)});
   if(!courses.children.length){const tr=document.createElement("tr");cell(tr,"No course records for this period").colSpan=6;courses.append(tr)}
   records=data.students||[];renderStudents();
- }catch(e){message("#dashboardMessage",e.message||"Unable to load dashboard.");if(e.message==="Administrator authentication failed."){sessionStorage.removeItem("sma_admin_token");token="";$("#dashboard").classList.add("hidden");$("#loginPanel").classList.remove("hidden")}}
+ }catch(e){const text=e.message||"Unable to load dashboard.";message("#dashboardMessage",text);if($("#loginPanel").classList.contains("hidden")===false)message("#loginMessage",text);if(e.message==="Administrator authentication failed."){sessionStorage.removeItem("sma_admin_token");token="";$("#dashboard").classList.add("hidden");$("#loginPanel").classList.remove("hidden");message("#loginMessage",text)}}
  finally{button.disabled=false}
 }
 function renderStudents(){
