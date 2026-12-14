@@ -585,7 +585,7 @@ async function hashAdminToken(token){
  return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 function randomAdminToken(){const bytes=crypto.getRandomValues(new Uint8Array(32));return btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
-function validAdminPassword(p){return typeof p==="string"&&p.length>=12&&p.length<=128}
+function validAdminPassword(p){return typeof p==="string"&&p.length>=8&&p.length<=128&&/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/[0-9]/.test(p)&&/[^A-Za-z0-9\\s]/.test(p)}
 async function getAdminActor(request,env){
  const auth=request.headers.get("Authorization")||"",token=auth.startsWith("Bearer ")?auth.slice(7):"";
  if(!token)return null;
@@ -627,7 +627,7 @@ async function handleAdminAuth(request,env,origin,json){
   if(!env.ACADEMY_ADMIN_TOKEN||!constantTimeEqual(supplied,env.ACADEMY_ADMIN_TOKEN))return json({error:"Existing owner credential is required for first-time setup."},401,origin);
   const email=String(body.email||"").trim().toLowerCase(),name=String(body.name||"").trim(),password=String(body.password||"");
   if(email!=="starlinkmasters@gmail.com")return json({error:"The first Super Administrator must use starlinkmasters@gmail.com."},400,origin);
-  if(!name||name.length>100||!validAdminPassword(password))return json({error:"Enter a name and a password of 12–128 characters."},400,origin);
+  if(!name||name.length>100||!validAdminPassword(password))return json({error:"Enter a name and a password of 8–128 characters."},400,origin);
   const salt=randomAdminToken(),hash=await hashAdminPassword(password,salt),id=crypto.randomUUID();
   const session=randomAdminToken(),sessionHash=await hashAdminToken(session),sessionId=crypto.randomUUID();
   // D1 batch is transactional: never leave a half-created administrator if a later write fails.
@@ -660,7 +660,7 @@ async function handleAdminAuth(request,env,origin,json){
  if(path==="/api/admin/auth/reset-password"&&request.method==="POST"){
   let b;try{b=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
   const raw=String(b.token||""),password=String(b.password||"");
-  if(!raw||!validAdminPassword(password))return json({error:"The reset link or new password is invalid. Passwords must be 12–128 characters."},400,origin);
+  if(!raw||!validAdminPassword(password))return json({error:"The reset link or new password is invalid. Passwords must be 8–128 characters."},400,origin);
   const row=await env.DB.prepare("SELECT r.reset_id,r.admin_id FROM admin_password_resets r JOIN admin_users u ON u.admin_id=r.admin_id WHERE r.token_hash=? AND r.used_at IS NULL AND r.expires_at>CURRENT_TIMESTAMP AND u.status='active'").bind(await hashAdminToken(raw)).first();
   if(!row)return json({error:"This reset link is invalid, expired or already used."},400,origin);
   const used=await env.DB.prepare("UPDATE admin_password_resets SET used_at=CURRENT_TIMESTAMP WHERE reset_id=? AND used_at IS NULL AND expires_at>CURRENT_TIMESTAMP").bind(row.reset_id).run();
@@ -679,7 +679,7 @@ async function handleAdminAuth(request,env,origin,json){
   const actor=auth.actor;if(actor.legacy)return json({error:"Complete Super Administrator setup before changing to password-based access."},409,origin);
   const user=await env.DB.prepare("SELECT password_hash,password_salt FROM admin_users WHERE admin_id=?").bind(actor.admin_id).first();
   if(!constantTimeEqual(await hashAdminPassword(String(body.currentPassword||""),user.password_salt),user.password_hash))return json({error:"Current password is incorrect."},401,origin);
-  const next=String(body.newPassword||"");if(!validAdminPassword(next))return json({error:"New password must be 12–128 characters."},400,origin);
+  const next=String(body.newPassword||"");if(!validAdminPassword(next))return json({error:"New password must be 8–128 characters."},400,origin);
   const salt=randomAdminToken(),hash=await hashAdminPassword(next,salt);
   await env.DB.prepare("UPDATE admin_users SET password_hash=?,password_salt=?,updated_at=CURRENT_TIMESTAMP WHERE admin_id=?").bind(hash,salt,actor.admin_id).run();
   await env.DB.prepare("DELETE FROM admin_sessions WHERE admin_id=?").bind(actor.admin_id).run();
@@ -706,7 +706,7 @@ async function handleAdminAuth(request,env,origin,json){
   if(path==="/api/admin/users"&&request.method==="POST"){
    let b;try{b=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
    const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),role=String(b.role||"").trim(),password=String(b.password||"");
-   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!name||name.length>100||!["finance_admin","academic_admin","support_admin"].includes(role)||!validAdminPassword(password))return json({error:"Provide a valid email, name, permitted role and password of at least 12 characters."},400,origin);
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!name||name.length>100||!["finance_admin","academic_admin","support_admin"].includes(role)||!validAdminPassword(password))return json({error:"Provide a valid email, name, permitted role and password of 8–128 characters including uppercase, lowercase, a digit and a special character."},400,origin);
    const exists=await env.DB.prepare("SELECT admin_id FROM admin_users WHERE email=?").bind(email).first();if(exists)return json({error:"An administrator with that email already exists."},409,origin);
    const salt=randomAdminToken(),hash=await hashAdminPassword(password,salt),id=crypto.randomUUID();
    await env.DB.prepare("INSERT INTO admin_users (admin_id,email,full_name,role,status,password_hash,password_salt,created_at,updated_at) VALUES (?,?,?,?, 'active',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,email,name,role,hash,salt).run();
