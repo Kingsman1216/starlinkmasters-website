@@ -635,6 +635,41 @@ async function handleAdminAuth(request,env,origin,json){
   await adminAudit(env,{id,email},"bootstrap_super_admin",id);
   return json({success:true,token:session,admin:{email,name,role:"super_admin"},expiresIn:43200},201,origin);
  }
+
+ if(path==="/api/admin/auth/request-reset"&&request.method==="POST"){
+  if(!env.RESEND_API_KEY||!env.ADMIN_EMAIL_FROM)return json({error:"Password-recovery email is not configured yet. The Super Administrator must add a Resend API key and verified sender address."},503,origin);
+  let b;try{b=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
+  const email=String(b.email||"").trim().toLowerCase();
+  const user=await env.DB.prepare("SELECT admin_id,email,full_name FROM admin_users WHERE email=? AND status='active'").bind(email).first();
+  if(user){
+   const recent=await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_password_resets WHERE admin_id=? AND created_at>=datetime('now','-1 hour')").bind(user.admin_id).first();
+   if(Number(recent?.n||0)<3){
+    const raw=randomAdminToken(),tokenHash=await hashAdminToken(raw),resetId=crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO admin_password_resets (reset_id,admin_id,token_hash,expires_at,created_at) VALUES (?,?,?,datetime('now','+20 minutes'),CURRENT_TIMESTAMP)").bind(resetId,user.admin_id,tokenHash).run();
+    const link="https://starlinkmasters.co.ke/app/admin.html?reset="+encodeURIComponent(raw);
+    const mail=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.ADMIN_EMAIL_FROM,to:[user.email],subject:"STARLINK MASTERS Academy password reset",html:"<p>Hello "+String(user.full_name).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+",</p><p>Use the secure link below to reset your Academy administrator password. It expires in 20 minutes and can be used once.</p><p><a href='"+link+"'>Reset administrator password</a></p><p>If you did not request this, ignore this email.</p>"})});
+    if(!mail.ok){await env.DB.prepare("DELETE FROM admin_password_resets WHERE reset_id=?").bind(resetId).run();return json({error:"The password reset email could not be sent. Check the email service configuration."},502,origin)}
+    await adminAudit(env,{id:user.admin_id,email:user.email},"request_password_reset",user.admin_id);
+   }
+  }
+  return json({success:true,message:"If an active administrator account matches that email, a reset link will be sent."},200,origin);
+ }
+ if(path==="/api/admin/auth/reset-password"&&request.method==="POST"){
+  let b;try{b=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
+  const raw=String(b.token||""),password=String(b.password||"");
+  if(!raw||!validAdminPassword(password))return json({error:"The reset link or new password is invalid. Passwords must be 12–128 characters."},400,origin);
+  const row=await env.DB.prepare("SELECT r.reset_id,r.admin_id FROM admin_password_resets r JOIN admin_users u ON u.admin_id=r.admin_id WHERE r.token_hash=? AND r.used_at IS NULL AND r.expires_at>CURRENT_TIMESTAMP AND u.status='active'").bind(await hashAdminToken(raw)).first();
+  if(!row)return json({error:"This reset link is invalid, expired or already used."},400,origin);
+  const used=await env.DB.prepare("UPDATE admin_password_resets SET used_at=CURRENT_TIMESTAMP WHERE reset_id=? AND used_at IS NULL AND expires_at>CURRENT_TIMESTAMP").bind(row.reset_id).run();
+  if(!used.meta?.changes)return json({error:"This reset link is invalid, expired or already used."},400,origin);
+  const salt=randomAdminToken(),hash=await hashAdminPassword(password,salt);
+  await env.DB.prepare("UPDATE admin_users SET password_hash=?,password_salt=?,updated_at=CURRENT_TIMESTAMP WHERE admin_id=?").bind(hash,salt,row.admin_id).run();
+  await env.DB.prepare("DELETE FROM admin_sessions WHERE admin_id=?").bind(row.admin_id).run();
+  await env.DB.prepare("UPDATE admin_password_resets SET used_at=CURRENT_TIMESTAMP WHERE admin_id=? AND used_at IS NULL").bind(row.admin_id).run();
+  await adminAudit(env,{id:row.admin_id,email:"administrator"},"complete_password_reset",row.admin_id);
+  return json({success:true,message:"Password reset successfully. Sign in with your new password."},200,origin);
+ }
+
  if(path==="/api/admin/auth/change-password"&&request.method==="POST"){
   const auth=await requireAdmin(request,env);if(auth.error)return json({error:auth.error},auth.status,origin);
   let body;try{body=await request.json()}catch{return json({error:"Invalid request."},400,origin)}
