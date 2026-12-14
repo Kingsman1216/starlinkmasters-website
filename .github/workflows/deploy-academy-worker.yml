@@ -38,6 +38,12 @@ jobs:
             exit 1
           fi
 
+      - name: Apply idempotent Academy analytics migration
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 d1 execute starlink-masters-payments --remote --file=migrations/2026-12-14-admin-dashboard.sql
+
       - name: Deploy Worker and preserve dashboard variables/secrets
         working-directory: worker
         env:
