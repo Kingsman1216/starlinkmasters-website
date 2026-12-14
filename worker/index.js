@@ -588,7 +588,7 @@ async function handleAdminDashboard(request,env,origin,json){
  "COALESCE(SUM(CASE WHEN p.status='paid' THEN COALESCE(p.paid_amount,p.amount) ELSE 0 END),0) AS revenue,"+
  "COUNT(DISTINCT CASE WHEN e.status='active' THEN e.enrollment_id END) AS active_enrollments,"+
  "(SELECT COUNT(*) FROM lesson_access_events la "+(cutoff?"WHERE la.accessed_at >= datetime('now', ?)":"")+") AS lesson_accesses,"+
- "(SELECT COUNT(DISTINCT la.enrollment_id) FROM lesson_access_events la "+(cutoff?"WHERE la.accessed_at >= datetime('now', ?)":"")+") AS active_learners,"+
+ "(SELECT COUNT(DISTINCT e2.learner_phone) FROM lesson_access_events la INNER JOIN course_enrollments e2 ON e2.enrollment_id=la.enrollment_id "+(cutoff?"WHERE la.accessed_at >= datetime('now', ?)":"")+") AS active_learners,"+
  "(SELECT COUNT(*) FROM learner_access_events le "+(cutoff?"WHERE le.accessed_at >= datetime('now', ?)":"")+") AS learner_logins "+
  "FROM payment_orders p LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+where;
  const summary=await env.DB.prepare(summarySql).bind(...(cutoff?[cutoff,cutoff,cutoff,cutoff]:[])).first();
