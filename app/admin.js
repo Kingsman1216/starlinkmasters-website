@@ -32,12 +32,29 @@ function renderStudents(){
   cell(tr,fmt(x.paid_amount??x.amount));pill(tr,x.payment_status);cell(tr,x.mpesa_receipt||"—");pill(tr,x.enrollment_status||"not enrolled");
   const progress=cell(tr,"");progress.className="progress";const label=document.createElement("span");label.textContent=Number(x.progress_percent||0)+"% ("+Number(x.completed_lessons||0)+"/"+Number(x.total_lessons||0)+")";
   const bar=document.createElement("div");bar.className="bar";const fill=document.createElement("i");fill.style.width=Math.min(100,Math.max(0,Number(x.progress_percent||0)))+"%";bar.append(fill);progress.append(label,bar);
-  cell(tr,x.lesson_accesses||0);cell(tr,date(x.last_accessed));cell(tr,x.certificate_issued?"Issued":"—");body.append(tr)
+  cell(tr,x.lesson_accesses||0);cell(tr,date(x.last_accessed));
+  const certCell=document.createElement("td");
+  if(x.certificate_id){
+   if(x.certificate_revoked_at){const status=document.createElement("span");status.className="pill revoked";status.textContent="Revoked";certCell.append(status)}
+   else{const link=document.createElement("a");link.href="certificate.html?id="+encodeURIComponent(x.certificate_id);link.target="_blank";link.rel="noopener";link.textContent="View / download";certCell.append(link);
+    const revoke=document.createElement("button");revoke.type="button";revoke.className="danger small";revoke.textContent="Revoke";revoke.addEventListener("click",()=>revokeCertificate(x,revoke));certCell.append(document.createTextNode(" "),revoke)}
+  }else{certCell.textContent="Not issued"}
+  tr.append(certCell);body.append(tr)
  });
  if(!filtered.length){const tr=document.createElement("tr");cell(tr,"No matching payment records").colSpan=11;body.append(tr)}
 }
+async function revokeCertificate(record,button){
+ const reason=window.prompt("Enter the documented reason for revoking "+(record.learner_name||record.phone)+"'s completion and certificate (10–500 characters):");
+ if(reason===null)return;if(reason.trim().length<10){window.alert("Please provide a reason of at least 10 characters.");return}
+ if(!window.confirm("This will revoke the certificate and clear the student's recorded lesson completions. Continue?"))return;
+ button.disabled=true;
+ try{const response=await fetch(API+"/api/admin/certificates/revoke",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({certificateId:record.certificate_id,reason})});
+ const data=await response.json();if(!response.ok)throw new Error(data.error||"Revocation failed.");
+ message("#dashboardMessage",data.message+" Reason recorded in the admin audit log.");await load();
+ }catch(error){window.alert(error.message||"Could not revoke certificate.");button.disabled=false}
+}
 function exportCsv(){
- const cols=["phone","course_name","amount","paid_amount","payment_status","mpesa_receipt","enrollment_status","completed_lessons","total_lessons","progress_percent","lesson_accesses","last_accessed","certificate_issued"];
+ const cols=["phone","course_name","amount","paid_amount","payment_status","mpesa_receipt","enrollment_status","completed_lessons","total_lessons","progress_percent","lesson_accesses","last_accessed","certificate_id","learner_name","certificate_issued","certificate_revoked_at","certificate_revoked_reason"];
  const lines=[cols.join(","),...records.map(r=>cols.map(k=>'"'+String(r[k]??"").replace(/"/g,'""')+'"').join(","))];
  const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="starlink-masters-academy-report.csv";a.click();URL.revokeObjectURL(url);
