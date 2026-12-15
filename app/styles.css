@@ -111,3 +111,5 @@ a{color:inherit}button,input,select{font:inherit}button{cursor:pointer}button:di
 .field input:focus-visible,.field select:focus-visible,.checkout-card button:focus-visible,.auth-card button:focus-visible,.topbar a:focus-visible{outline:3px solid #9bc9f5;outline-offset:2px}
 .field input:invalid:not(:placeholder-shown){border-color:#c75a5a;background:#fffafa}
 @media(max-width:390px){.topbar{gap:8px}.topnav{flex:1;min-width:0;justify-content:flex-end}.topnav a{white-space:nowrap}.top-actions{flex:0 0 auto}.brand{min-width:0}.brand-copy{min-width:0}.brand-copy strong{white-space:nowrap;letter-spacing:.02em}}
+
+.art-course{background:radial-gradient(circle at 75% 22%,#80b8ff55,transparent 34%),linear-gradient(135deg,#0c2b52,#155d9d 58%,#0d1d3b)}
