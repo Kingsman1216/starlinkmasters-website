@@ -102,7 +102,7 @@ async function queryStkStatus(env, checkoutRequestId) {
 
 async function handlePublicCourses(request,env,origin){
  if(!env.DB)return json({error:"Academy catalogue is not configured."},503,origin);
- const rows=await env.DB.prepare("SELECT course_id,course_name,description FROM academy_courses WHERE status='active' ORDER BY course_name").all();
+ const rows=await env.DB.prepare("SELECT course_id,course_name,description FROM academy_courses WHERE status='active' AND is_published=1 ORDER BY course_name").all();
  return json({courses:rows.results||[]},200,origin);
 }
 async function handleStkPush(request, env, origin) {
@@ -792,7 +792,7 @@ async function handleAdminDashboard(request,env,origin,json){
 
 
 async function isActiveAcademyCourse(env, courseName) {
- const row = await env.DB.prepare("SELECT course_id FROM academy_courses WHERE course_name=? AND status='active'").bind(courseName).first();
+ const row = await env.DB.prepare("SELECT course_id FROM academy_courses WHERE course_name=? AND status='active' AND is_published=1").bind(courseName).first();
  return !!row;
 }
 async function isAcademyCourse(env, courseName) {
@@ -804,7 +804,7 @@ async function handleAdminAcademic(request,env,origin,json) {
  const auth=await requireAdmin(request,env,["super_admin","academic_admin"]);if(auth.error)return json({error:auth.error},auth.status,origin);
  const actor=auth.actor,url=new URL(request.url),path=url.pathname;
  if(path==="/api/admin/academic/courses"&&request.method==="GET"){
-  const rows=await env.DB.prepare("SELECT c.course_id,c.course_name,c.description,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM course_lessons l WHERE l.course_name=c.course_name AND l.status='published') AS published_lessons,(SELECT COUNT(*) FROM course_lessons l WHERE l.course_name=c.course_name AND l.status='draft') AS draft_lessons,(SELECT COUNT(*) FROM course_enrollments e WHERE e.course_name=c.course_name AND e.status='active') AS active_enrolments FROM academy_courses c ORDER BY c.course_name").all();
+  const rows=await env.DB.prepare("SELECT c.course_id,c.course_name,c.description,c.status,c.is_published,c.created_at,c.updated_at,(SELECT COUNT(*) FROM course_lessons l WHERE l.course_name=c.course_name AND l.status='published') AS published_lessons,(SELECT COUNT(*) FROM course_lessons l WHERE l.course_name=c.course_name AND l.status='draft') AS draft_lessons,(SELECT COUNT(*) FROM course_enrollments e WHERE e.course_name=c.course_name AND e.status='active') AS active_enrolments FROM academy_courses c ORDER BY c.course_name").all();
   return json({courses:rows.results||[]},200,origin);
  }
  if(path==="/api/admin/academic/courses"&&request.method==="POST"){
@@ -812,20 +812,22 @@ async function handleAdminAcademic(request,env,origin,json) {
   const name=String(b.courseName||"").trim().replace(/\s+/g," "),description=String(b.description||"").trim();
   if(name.length<3||name.length>100||description.length>1000)return json({error:"Course name must be 3–100 characters and description no more than 1,000 characters."},400,origin);
   const id=crypto.randomUUID();
-  try{await env.DB.prepare("INSERT INTO academy_courses (course_id,course_name,description,status,created_at,updated_at) VALUES (?,?,?,'active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,name,description).run();}
+  try{await env.DB.prepare("INSERT INTO academy_courses (course_id,course_name,description,status,is_published,created_at,updated_at) VALUES (?,?,?,'active',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,name,description).run();}
   catch{return json({error:"A course with that name already exists, or the course could not be created."},409,origin)}
   await adminAudit(env,actor,"academic_course_created",id,name);
   return json({success:true,course:{course_id:id,course_name:name,description,status:"active"},message:"Course created. Add lessons before making it available to learners."},201,origin);
  }
  if(path.startsWith("/api/admin/academic/courses/")&&request.method==="PATCH"){
   const id=path.split("/").pop();let b;try{b=await request.json()}catch{return json({error:"Invalid request body."},400,origin)}
-  const status=String(b.status||"");
-  if(!["active","archived"].includes(status))return json({error:"Course status must be active or archived."},400,origin);
-  const course=await env.DB.prepare("SELECT course_id,course_name,status FROM academy_courses WHERE course_id=?").bind(id).first();
+  const status=b.status===undefined?null:String(b.status),isPublished=b.isPublished===undefined?null:(b.isPublished===true?1:b.isPublished===false?0:-1);
+  if((status!==null&&!["active","archived"].includes(status))||(isPublished!==null&&![0,1].includes(isPublished)))return json({error:"Provide a valid course status and/or publication setting."},400,origin);
+  if(status===null&&isPublished===null)return json({error:"No course changes were provided."},400,origin);
+  const course=await env.DB.prepare("SELECT course_id,course_name,status,is_published FROM academy_courses WHERE course_id=?").bind(id).first();
   if(!course)return json({error:"Course not found."},404,origin);
-  await env.DB.prepare("UPDATE academy_courses SET status=?,updated_at=CURRENT_TIMESTAMP WHERE course_id=?").bind(status,id).run();
-  await adminAudit(env,actor,"academic_course_"+status,id,course.course_name);
-  return json({success:true,status,message:"Course "+status+". Existing enrolments and lesson records were preserved."},200,origin);
+  await env.DB.prepare("UPDATE academy_courses SET status=COALESCE(?,status),is_published=COALESCE(?,is_published),updated_at=CURRENT_TIMESTAMP WHERE course_id=?").bind(status,isPublished,id).run();
+  const nextStatus=status||course.status,nextPublished=isPublished===null?course.is_published:isPublished;
+  await adminAudit(env,actor,"academic_course_updated",id,"status="+nextStatus+"; published="+nextPublished+"; "+course.course_name);
+  return json({success:true,status:nextStatus,is_published:nextPublished,message:nextPublished?"Course is published in the public catalogue.":"Course changes saved. Catalogue publication is off."},200,origin);
  }
  if(path.startsWith("/api/admin/academic/courses/")&&path.endsWith("/lessons")&&request.method==="GET"){
   const id=path.split("/")[5];
