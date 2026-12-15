@@ -110,7 +110,7 @@ async function handleStkPush(request, env, origin) {
   const amount = Number(input.amount);
   const courseName = String(input.course || "").trim();
   if (!phone) return json({ error: "Enter a valid Kenyan mobile number." }, 400, origin);
-  if (!ALLOWED_COURSES.has(courseName)) return json({ error: "Select a valid STARLINK MASTERS course." }, 400, origin);
+  if (!(await isActiveAcademyCourse(env,courseName))) return json({ error: "Select an active STARLINK MASTERS course." }, 400, origin);
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 150000) return json({ error: "Amount must be a whole KSh value between 1 and 150,000." }, 400, origin);
 
   const config = mpesaConfig(env);
@@ -331,7 +331,7 @@ async function handleCourseLessons(request, env, origin) {
   const phone = normalizePhone(input.phone);
   const receipt = String(input.receipt || "").trim().toUpperCase();
   const courseName = String(input.courseName || "").trim();
-  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !ALLOWED_COURSES.has(courseName)) {
+  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !(await isActiveAcademyCourse(env,courseName))) {
     return json({ error: "Enter valid learner verification details and select an enrolled course." }, 400, origin);
   }
   const enrollment = await verifyLearnerCourse(env, phone, receipt, courseName);
@@ -786,6 +786,70 @@ async function handleAdminDashboard(request,env,origin,json){
 }
 // Certificate revocation endpoint: admin-authenticated, audited and non-public. Migration replay is safe.
 
+
+async function isActiveAcademyCourse(env, courseName) {
+ const row = await env.DB.prepare("SELECT course_id FROM academy_courses WHERE course_name=? AND status='active'").bind(courseName).first();
+ return !!row;
+}
+async function handleAdminAcademic(request,env,origin,json) {
+ if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
+ const auth=await requireAdmin(request,env,["super_admin","academic_admin"]);if(auth.error)return json({error:auth.error},auth.status,origin);
+ const actor=auth.actor,url=new URL(request.url),path=url.pathname;
+ if(path==="/api/admin/academic/courses"&&request.method==="GET"){
+  const rows=await env.DB.prepare("SELECT c.course_id,c.course_name,c.description,c.status,c.created_at,c.updated_at,(SELECT COUNT(*) FROM course_lessons l WHERE l.course_name=c.course_name AND l.status='published') AS published_lessons,(SELECT COUNT(*) FROM course_lessons l WHERE l.course_name=c.course_name AND l.status='draft') AS draft_lessons,(SELECT COUNT(*) FROM course_enrollments e WHERE e.course_name=c.course_name AND e.status='active') AS active_enrolments FROM academy_courses c ORDER BY c.course_name").all();
+  return json({courses:rows.results||[]},200,origin);
+ }
+ if(path==="/api/admin/academic/courses"&&request.method==="POST"){
+  let b;try{b=await request.json()}catch{return json({error:"Invalid request body."},400,origin)}
+  const name=String(b.courseName||"").trim().replace(/\s+/g," "),description=String(b.description||"").trim();
+  if(name.length<3||name.length>100||description.length>1000)return json({error:"Course name must be 3–100 characters and description no more than 1,000 characters."},400,origin);
+  const id=crypto.randomUUID();
+  try{await env.DB.prepare("INSERT INTO academy_courses (course_id,course_name,description,status,created_at,updated_at) VALUES (?,?,?,'active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(id,name,description).run();}
+  catch{return json({error:"A course with that name already exists, or the course could not be created."},409,origin)}
+  await adminAudit(env,actor,"academic_course_created",id,name);
+  return json({success:true,course:{course_id:id,course_name:name,description,status:"active"},message:"Course created. Add lessons before making it available to learners."},201,origin);
+ }
+ if(path.startsWith("/api/admin/academic/courses/")&&request.method==="PATCH"){
+  const id=path.split("/").pop();let b;try{b=await request.json()}catch{return json({error:"Invalid request body."},400,origin)}
+  const status=String(b.status||"");
+  if(!["active","archived"].includes(status))return json({error:"Course status must be active or archived."},400,origin);
+  const course=await env.DB.prepare("SELECT course_id,course_name,status FROM academy_courses WHERE course_id=?").bind(id).first();
+  if(!course)return json({error:"Course not found."},404,origin);
+  await env.DB.prepare("UPDATE academy_courses SET status=?,updated_at=CURRENT_TIMESTAMP WHERE course_id=?").bind(status,id).run();
+  await adminAudit(env,actor,"academic_course_"+status,id,course.course_name);
+  return json({success:true,status,message:"Course "+status+". Existing enrolments and lesson records were preserved."},200,origin);
+ }
+ if(path.startsWith("/api/admin/academic/courses/")&&path.endsWith("/lessons")&&request.method==="GET"){
+  const id=path.split("/")[5];
+  const course=await env.DB.prepare("SELECT course_id,course_name,status FROM academy_courses WHERE course_id=?").bind(id).first();
+  if(!course)return json({error:"Course not found."},404,origin);
+  const rows=await env.DB.prepare("SELECT lesson_id,course_name,module_title,lesson_title,lesson_order,content_markdown,status,created_at,updated_at FROM course_lessons WHERE course_name=? ORDER BY lesson_order,created_at").bind(course.course_name).all();
+  return json({course,lessons:rows.results||[]},200,origin);
+ }
+ if(path==="/api/admin/academic/lessons"&&request.method==="POST"){
+  let b;try{b=await request.json()}catch{return json({error:"Invalid request body."},400,origin)}
+  const course=await env.DB.prepare("SELECT course_id,course_name,status FROM academy_courses WHERE course_id=?").bind(String(b.courseId||"")).first();
+  const moduleTitle=String(b.moduleTitle||"").trim(),lessonTitle=String(b.lessonTitle||"").trim(),content=String(b.contentMarkdown||"").trim(),order=Number(b.lessonOrder),status=String(b.status||"draft");
+  if(!course||course.status!=="active")return json({error:"Select an active course before adding a lesson."},400,origin);
+  if(moduleTitle.length<2||moduleTitle.length>150||lessonTitle.length<2||lessonTitle.length>180||content.length<30||content.length>50000||!Number.isInteger(order)||order<1||order>999||!["draft","published"].includes(status))return json({error:"Check the module, lesson title, content (30–50,000 characters), order and status."},400,origin);
+  const lessonId="lesson-"+crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO course_lessons (lesson_id,course_name,module_title,lesson_title,lesson_order,content_markdown,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(lessonId,course.course_name,moduleTitle,lessonTitle,order,content,status).run();
+  await adminAudit(env,actor,"academic_lesson_created",lessonId,course.course_name+"; "+status);
+  return json({success:true,lessonId,message:status==="published"?"Lesson created and published to enrolled learners.":"Draft lesson created."},201,origin);
+ }
+ if(path.startsWith("/api/admin/academic/lessons/")&&request.method==="PATCH"){
+  const id=path.split("/").pop();let b;try{b=await request.json()}catch{return json({error:"Invalid request body."},400,origin)}
+  const lesson=await env.DB.prepare("SELECT lesson_id,course_name,status FROM course_lessons WHERE lesson_id=?").bind(id).first();
+  if(!lesson)return json({error:"Lesson not found."},404,origin);
+  const moduleTitle=b.moduleTitle===undefined?null:String(b.moduleTitle).trim(),lessonTitle=b.lessonTitle===undefined?null:String(b.lessonTitle).trim(),content=b.contentMarkdown===undefined?null:String(b.contentMarkdown).trim(),order=b.lessonOrder===undefined?null:Number(b.lessonOrder),status=b.status===undefined?null:String(b.status);
+  if((moduleTitle!==null&&(moduleTitle.length<2||moduleTitle.length>150))||(lessonTitle!==null&&(lessonTitle.length<2||lessonTitle.length>180))||(content!==null&&(content.length<30||content.length>50000))||(order!==null&&(!Number.isInteger(order)||order<1||order>999))||(status!==null&&!["draft","published","archived"].includes(status)))return json({error:"One or more lesson fields are invalid."},400,origin);
+  await env.DB.prepare("UPDATE course_lessons SET module_title=COALESCE(?,module_title),lesson_title=COALESCE(?,lesson_title),content_markdown=COALESCE(?,content_markdown),lesson_order=COALESCE(?,lesson_order),status=COALESCE(?,status),updated_at=CURRENT_TIMESTAMP WHERE lesson_id=?").bind(moduleTitle,lessonTitle,content,order,status,id).run();
+  await adminAudit(env,actor,"academic_lesson_updated",id,"status="+(status||lesson.status));
+  return json({success:true,message:status==="published"?"Lesson published and available to enrolled learners.":status==="archived"?"Lesson archived. Existing progress records were preserved.":"Lesson updated."},200,origin);
+ }
+ return json({error:"Not found."},404,origin);
+}
+
 async function handleAdminFinance(request,env,origin,json){
  if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
  const auth=await requireAdmin(request,env,["finance_admin","super_admin"]);if(auth.error)return json({error:auth.error},auth.status,origin);
@@ -898,6 +962,9 @@ export default {
     if (url.pathname.startsWith("/api/admin/finance/")) {
        return handleAdminFinance(request, env, origin, json);
      }
+    if (url.pathname.startsWith("/api/admin/academic/")) {
+      return handleAdminAcademic(request, env, origin, json);
+    }
      if (url.pathname === "/api/admin/dashboard" && request.method === "GET") {
       return handleAdminDashboard(request, env, origin, json);
     }
