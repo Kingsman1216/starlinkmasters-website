@@ -10,9 +10,20 @@ function date(value){if(!value)return"—";const d=new Date(value.replace(" ","T
 async function load(){
  const button=$("#refreshButton");button.disabled=true;message("#dashboardMessage","");
  try{
-  const days=$("#period").value,response=await fetch(API+"/api/admin/dashboard?days="+encodeURIComponent(days),{headers:{Authorization:"Bearer "+token}});
+  // Verify the session and role before requesting or rendering any dashboard data.
+  const meResponse=await fetch(API+"/api/admin/auth/me",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+  if(!meResponse.ok)throw new Error(meResponse.status===401||meResponse.status===403?"Administrator session is invalid or role verification was denied. Please sign in again.":"Administrator role verification failed (HTTP "+meResponse.status+").");
+  const meData=await meResponse.json(),admin=meData.admin;
+  if(!admin||!admin.role||!["super_admin","finance_admin","academic_admin","support_admin","legacy"].includes(admin.role))throw new Error("Administrator role verification returned an unknown role. Dashboard access has been blocked.");
+  currentAdmin=admin;
+  $("#adminIdentity").textContent="Signed in: "+(admin.name||admin.email)+" · "+admin.role.replace(/_/g," ");
+  $("#adminManagement").hidden=admin.role!=="super_admin";
+  $("#passwordPanel").hidden=admin.role==="legacy";
+  $("#financePanel").hidden=!["finance_admin","super_admin"].includes(admin.role);
+  if(admin.role==="super_admin")await loadAdmins();
+  if(["finance_admin","super_admin"].includes(admin.role))await loadFinanceReport();
+  const days=$("#period").value,response=await fetch(API+"/api/admin/dashboard?days="+encodeURIComponent(days),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Dashboard request failed.");
-  const me=await fetch(API+"/api/admin/auth/me",{headers:{Authorization:"Bearer "+token}});if(me.ok){currentAdmin=(await me.json()).admin;$("#adminManagement").hidden=currentAdmin.role!=="super_admin";$("#passwordPanel").hidden=currentAdmin.role==="legacy";$("#financePanel").hidden=!["finance_admin","super_admin"].includes(currentAdmin.role);if(currentAdmin.role==="super_admin")await loadAdmins();if(["finance_admin","super_admin"].includes(currentAdmin.role))await loadFinanceReport();}else{$("#adminManagement").hidden=true;$("#passwordPanel").hidden=true;}
   $("#loginPanel").classList.add("hidden");$("#dashboard").classList.remove("hidden");
   const s=data.summary||{};$("#paidStudents").textContent=Number(s.paid_students||0).toLocaleString("en-KE");
   $("#revenue").textContent=fmt(s.revenue);$("#enrolments").textContent=Number(s.active_enrollments||0).toLocaleString("en-KE");
@@ -24,8 +35,14 @@ async function load(){
   (data.courses||[]).forEach(item=>{const tr=document.createElement("tr");cell(tr,item.course_name);cell(tr,item.paid_transactions);cell(tr,item.paid_students);cell(tr,fmt(item.revenue));cell(tr,item.active_enrollments);cell(tr,item.learners_with_lesson_access);courses.append(tr)});
   if(!courses.children.length){const tr=document.createElement("tr");cell(tr,"No course records for this period").colSpan=6;courses.append(tr)}
   records=data.students||[];renderStudents();
- }catch(e){const text=e.message||"Unable to load dashboard.";message("#dashboardMessage",text);if($("#loginPanel").classList.contains("hidden")===false)message("#loginMessage",text);if(e.message==="Administrator authentication failed."){sessionStorage.removeItem("sma_admin_token");token="";$("#dashboard").classList.add("hidden");$("#loginPanel").classList.remove("hidden");message("#loginMessage",text)}}
- finally{button.disabled=false}
+ }catch(e){
+  const errorText=e.message||"Unable to load dashboard.";
+  message("#dashboardMessage",errorText);
+  if($("#loginPanel").classList.contains("hidden")===false)message("#loginMessage",errorText);
+  // Fail closed: never leave a dashboard visible without a verified role.
+  $("#dashboard").classList.add("hidden");$("#loginPanel").classList.remove("hidden");
+  if(/session is invalid|role verification/i.test(errorText)){sessionStorage.removeItem("sma_admin_token");token="";currentAdmin=null;}
+ }finally{button.disabled=false}
 }
 function renderStudents(){
  const query=$("#studentSearch").value.trim().toLowerCase(),body=$("#studentRows");body.replaceChildren();
@@ -62,7 +79,7 @@ function exportCsv(){
  const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="starlink-masters-academy-report.csv";a.click();URL.revokeObjectURL(url);
 }
-$("#accountLoginForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("#accountLoginButton");b.disabled=true;try{const r=await fetch(API+"/api/admin/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#adminEmail").value,password:$("#adminPassword").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Sign-in failed.");token=d.token;sessionStorage.setItem("sma_admin_token",token);await load();}catch(x){message("#loginMessage",x.message)}finally{b.disabled=false}});
+$("#accountLoginForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("#accountLoginButton");b.disabled=true;try{const r=await fetch(API+"/api/admin/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("#adminEmail").value,password:$("#adminPassword").value}),cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Sign-in failed.");token=d.token;sessionStorage.setItem("sma_admin_token",token);await load();}catch(x){message("#loginMessage",x.message)}finally{b.disabled=false}});
 const bootstrapForm=$("#bootstrapForm");if(bootstrapForm)bootstrapForm.addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{checkPassword($("#bootstrapPassword").value,$("#bootstrapPasswordConfirm").value);const r=await fetch(API+"/api/admin/auth/bootstrap",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+$("#bootstrapToken").value},body:JSON.stringify({email:"starlinkmasters@gmail.com",name:$("#bootstrapName").value,password:$("#bootstrapPassword").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Setup failed.");token=d.token;sessionStorage.setItem("sma_admin_token",token);await load();}catch(x){message("#loginMessage",x.message)}finally{b.disabled=false}});
 $("#loginForm").addEventListener("submit",async e=>{e.preventDefault();token=$("#adminToken").value.trim();if(!token)return;$("#loginButton").disabled=true;sessionStorage.setItem("sma_admin_token",token);await load();$("#loginButton").disabled=false});
 
