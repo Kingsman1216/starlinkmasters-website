@@ -18,7 +18,7 @@
 <div class="message" id="loginMessage" role="status"></div><section id="resetPanel" hidden><h2>Set a new password</h2><form id="resetPasswordForm"><label for="resetNewPassword">NEW PASSWORD (8+ CHARACTERS)</label><input id="resetNewPassword" type="password" minlength="8" autocomplete="new-password" required><label for="resetNewPasswordConfirm">CONFIRM NEW PASSWORD</label><input id="resetNewPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required><button type="submit">Reset password</button></form></section>
 </section>
 <section id="dashboard" class="hidden">
-<div class="dashboard-head"><div><div class="eyebrow">ACADEMY MANAGEMENT</div><h1>Learning performance</h1><p id="updatedAt">Live figures from the Academy database.</p></div><div class="toolbar"><select id="period" aria-label="Reporting period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="0">All time</option></select><button class="secondary" id="refreshButton">Refresh</button><button class="secondary" id="logoutButton">Sign out</button></div></div>
+<div class="dashboard-head"><div><div class="eyebrow">ACADEMY MANAGEMENT</div><h1>Learning performance</h1><p id="updatedAt">Live figures from the Academy database.</p></div><div class="toolbar"><select id="period" aria-label="Reporting period"><option value="1">Today / last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="0">All time</option></select><button class="secondary" id="refreshButton">Refresh</button><button class="secondary" id="logoutButton">Sign out</button></div></div>
 <div class="cards">
 <article class="metric"><span>PAID STUDENTS</span><strong id="paidStudents">—</strong><small>Unique phone numbers with verified payment</small></article>
 <article class="metric"><span>VERIFIED REVENUE</span><strong id="revenue">—</strong><small>Confirmed paid amounts only</small></article>
@@ -29,6 +29,25 @@
 </div>
 <section class="panel"><div class="panel-head"><div><h2>Course performance</h2><p>Payments and learner activity by course.</p></div></div><div class="table-wrap"><table><thead><tr><th>Course</th><th>Paid transactions</th><th>Paid students</th><th>Revenue</th><th>Active enrolments</th><th>Learners accessed</th></tr></thead><tbody id="courseRows"><tr><td colspan="6">Loading…</td></tr></tbody></table></div></section>
 <section class="panel"><div class="panel-head"><div><h2>Student and payment register</h2><p>Latest 250 payment records, including pending and failed transactions.</p></div><div class="register-tools"><input id="studentSearch" type="search" placeholder="Search phone, receipt or course"><button class="secondary" id="exportButton">Export CSV</button></div></div><div class="table-wrap"><table><thead><tr><th>Payment date</th><th>Student phone</th><th>Course</th><th>Amount (KSh)</th><th>Payment</th><th>M-Pesa receipt</th><th>Enrolment</th><th>Progress</th><th>Lesson opens</th><th>Last activity</th><th>Certificate / Admin action</th></tr></thead><tbody id="studentRows"><tr><td colspan="11">Loading…</td></tr></tbody></table></div><p class="table-note">Progress is completed published lessons divided by the current published lesson count. Access history starts when this tracking update is deployed.</p></section>
+
+<section class="panel" id="financePanel" hidden>
+ <div class="panel-head"><div><h2>Finance operations</h2><p>Reconciliation, revenue reporting and refund-request control.</p></div><div class="register-tools"><label>From <input id="financeStart" type="date"></label><label>To <input id="financeEnd" type="date"></label><button class="secondary" id="financeRun">Run report</button><button class="secondary" id="financePrint">Print / PDF</button></div></div>
+ <div class="cards">
+  <article class="metric"><span>GROSS VERIFIED REVENUE</span><strong id="finRevenue">—</strong><small>Verified paid transactions only</small></article>
+  <article class="metric"><span>PAID TRANSACTIONS</span><strong id="finPaid">—</strong><small id="finCustomers">— paid customers</small></article>
+  <article class="metric"><span>FAILED PAYMENTS</span><strong id="finFailed">—</strong><small>Failed or rejected checkout requests</small></article>
+  <article class="metric"><span>UNRESOLVED</span><strong id="finUnresolved">—</strong><small>Pending, initiated or review status</small></article>
+  <article class="metric"><span>PAID WITHOUT RECEIPT</span><strong id="finMissing">—</strong><small>Requires manual reconciliation</small></article>
+ </div>
+ <div class="panel-head"><div><h3>Revenue by course</h3></div><button class="secondary" id="financeCsv">Export finance CSV</button></div>
+ <div class="table-wrap"><table><thead><tr><th>Course</th><th>Paid transactions</th><th>Gross revenue (KSh)</th></tr></thead><tbody id="financeCourseRows"><tr><td colspan="3">Run a report to load data.</td></tr></tbody></table></div>
+ <h3>Transaction reconciliation</h3><p class="table-note">Matched means the payment is marked paid and the receipt, amount and phone agree with the order record. This is an internal consistency check, not a live Safaricom statement import.</p>
+ <div class="table-wrap"><table><thead><tr><th>Date</th><th>Order ID</th><th>Phone</th><th>Course</th><th>Amount</th><th>Status</th><th>M-Pesa receipt</th><th>Reconciliation</th><th>Enrolment</th></tr></thead><tbody id="financeTransactionRows"><tr><td colspan="9">Run a report to load data.</td></tr></tbody></table></div>
+ <h3>Refund / reversal requests</h3><p class="table-note">Finance Admins can submit requests. Only the Super Administrator can approve or reject them. Approval is a recorded internal decision and does not transfer money or call Safaricom.</p>
+ <form id="refundRequestForm" class="admin-create"><input id="refundOrderId" placeholder="Payment order ID" required><input id="refundReason" placeholder="Reason (10–500 characters)" minlength="10" maxlength="500" required><button type="submit">Submit refund request</button></form>
+ <div class="table-wrap"><table><thead><tr><th>Created</th><th>Order</th><th>Phone</th><th>Amount</th><th>Reason</th><th>Status</th><th>Review</th></tr></thead><tbody id="refundRows"><tr><td colspan="7">No refund requests loaded.</td></tr></tbody></table></div>
+ <h3>Finance audit trail</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Administrator</th><th>Action</th><th>Target</th><th>Details</th></tr></thead><tbody id="financeAuditRows"><tr><td colspan="5">No finance actions recorded.</td></tr></tbody></table></div>
+</section>
 <section class="panel" id="adminManagement" hidden><div class="panel-head"><div><h2>Administrator access</h2><p>Only the Super Administrator can create, suspend, restore, revoke or change administrator roles.</p></div></div>
 <form id="createAdminForm" class="admin-create"><input id="newAdminName" placeholder="Full name" required><input id="newAdminEmail" type="email" placeholder="Email address" required><select id="newAdminRole"><option value="finance_admin">Finance Administrator</option><option value="academic_admin">Academic Administrator</option><option value="support_admin">Support Administrator</option></select><input id="newAdminPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Temporary password (8+ characters)" required><input id="newAdminPasswordConfirm" type="password" minlength="8" autocomplete="new-password" placeholder="Confirm temporary password" required><button type="submit">Create administrator</button></form>
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Access control</th></tr></thead><tbody id="adminRows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div></section>
@@ -36,5 +55,5 @@
 </section>
 </main>
 <footer>STARLINK MASTERS Academy · MJONIS SERVICE PROVIDERS</footer>
-<script src="admin.js?v=8" defer></script>
+<script src="admin.js?v=9" defer></script>
 </body></html>
