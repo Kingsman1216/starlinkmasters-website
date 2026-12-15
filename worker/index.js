@@ -100,6 +100,11 @@ async function queryStkStatus(env, checkoutRequestId) {
   return { httpStatus: response.status, data, raw: data ? undefined : raw.slice(0, 500) };
 }
 
+async function handlePublicCourses(request,env,origin){
+ if(!env.DB)return json({error:"Academy catalogue is not configured."},503,origin);
+ const rows=await env.DB.prepare("SELECT course_id,course_name,description FROM academy_courses WHERE status='active' ORDER BY course_name").all();
+ return json({courses:rows.results||[]},200,origin);
+}
 async function handleStkPush(request, env, origin) {
   if (!env.DB) return json({ error: "Payment database is not configured. Add the D1 binding named DB before enabling checkout." }, 503, origin);
   let input;
@@ -948,6 +953,9 @@ export default {
 
     if (url.pathname === "/health" && request.method === "GET") {
       return json({ status: "STARLINK MASTERS API running" }, 200, origin);
+    }
+    if (url.pathname === "/api/courses" && request.method === "GET") {
+      return handlePublicCourses(request, env, origin);
     }
     if (url.pathname === "/api/stk-push" && request.method === "POST") {
       return handleStkPush(request, env, origin);
