@@ -1,4 +1,4 @@
-const CACHE="starlink-academy-v16";
+const CACHE="starlink-academy-v17";
 const ASSETS=["./","./index.html","./styles.css?v=13","./app.js?v=15","./manifest.json","./certificate.html"];
 
 self.addEventListener("install",event=>{
