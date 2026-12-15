@@ -1,4 +1,3 @@
-const ALLOWED_COURSES = new Set(["AI & Web Development", "Computer Literacy", "Excel for Work & Business", "Data Analysis Foundations"]);
 const ALLOWED_ORIGINS = new Set([
   "https://starlinkmasters.co.ke",
   "https://www.starlinkmasters.co.ke"
@@ -351,7 +350,7 @@ async function handleLessonProgress(request, env, origin) {
   const courseName = String(input.courseName || "").trim();
   const lessonId = String(input.lessonId || "").trim();
   const completed = input.completed === true;
-  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !ALLOWED_COURSES.has(courseName) || !lessonId) {
+  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !(await isActiveAcademyCourse(env,courseName)) || !lessonId) {
     return json({ error: "Invalid learner, course or lesson details." }, 400, origin);
   }
   const enrollment = await verifyLearnerCourse(env, phone, receipt, courseName);
