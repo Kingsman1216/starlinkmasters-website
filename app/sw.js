@@ -18,7 +18,7 @@ self.addEventListener("fetch",event=>{
   if(event.request.method!=="GET")return;
 
   const url=new URL(event.request.url);
-  const isAdminAsset=/\/app\/admin(?:\.html|\.js|\.css)$/.test(url.pathname);
+  const isAdminAsset=/\/app\/(?:admin(?:\.html|\.js|\.css)?|static\/js\/admin(?:\.js)?)$/.test(url.pathname);
 
   // Administrator pages and scripts must always come from the network.
   // Never let the learner-app service worker replay an old admin login form.
