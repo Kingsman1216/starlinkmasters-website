@@ -6,3 +6,50 @@ button.danger:disabled{opacity:.55;cursor:wait}
 a{color:#155da8;font-weight:650}
 
 .admin-create{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0 20px}.admin-create input,.admin-create select{flex:1;min-width:170px}.admin-create button{white-space:nowrap}details summary{cursor:pointer;color:#155da8;font-weight:700}#adminManagement[hidden],#passwordPanel[hidden]{display:none!important}
+
+
+/* Role-specific administrator workspaces */
+.workspace-role-title{font-size:12px;font-weight:850;letter-spacing:1.1px;text-transform:uppercase;color:#315d91;margin:0 0 12px}
+#dashboard.role-finance_admin #workspaceHeader,
+#dashboard.role-finance_admin #overviewCards,
+#dashboard.role-finance_admin #academicCoursePanel,
+#dashboard.role-finance_admin #studentRegisterPanel,
+#dashboard.role-finance_admin #adminManagement{display:none!important}
+#dashboard.role-finance_admin #financePanel{display:block!important}
+#dashboard.role-academic_admin #overviewCards .metric:nth-child(-n+2),
+#dashboard.role-support_admin #overviewCards .metric:nth-child(-n+2){display:none!important}
+#dashboard.role-support_admin #overviewCards .metric:nth-child(6){display:none!important}
+#dashboard.role-academic_admin #academicCoursePanel table th:nth-child(2),
+#dashboard.role-academic_admin #academicCoursePanel table td:nth-child(2),
+#dashboard.role-academic_admin #academicCoursePanel table th:nth-child(3),
+#dashboard.role-academic_admin #academicCoursePanel table td:nth-child(3),
+#dashboard.role-academic_admin #academicCoursePanel table th:nth-child(4),
+#dashboard.role-academic_admin #academicCoursePanel table td:nth-child(4),
+#dashboard.role-support_admin #academicCoursePanel table th:nth-child(2),
+#dashboard.role-support_admin #academicCoursePanel table td:nth-child(2),
+#dashboard.role-support_admin #academicCoursePanel table th:nth-child(3),
+#dashboard.role-support_admin #academicCoursePanel table td:nth-child(3),
+#dashboard.role-support_admin #academicCoursePanel table th:nth-child(4),
+#dashboard.role-support_admin #academicCoursePanel table td:nth-child(4){display:none!important}
+#dashboard.role-academic_admin #studentRegisterPanel table th:nth-child(1),
+#dashboard.role-academic_admin #studentRegisterPanel table td:nth-child(1),
+#dashboard.role-academic_admin #studentRegisterPanel table th:nth-child(4),
+#dashboard.role-academic_admin #studentRegisterPanel table td:nth-child(4),
+#dashboard.role-academic_admin #studentRegisterPanel table th:nth-child(5),
+#dashboard.role-academic_admin #studentRegisterPanel table td:nth-child(5),
+#dashboard.role-academic_admin #studentRegisterPanel table th:nth-child(6),
+#dashboard.role-academic_admin #studentRegisterPanel table td:nth-child(6),
+#dashboard.role-support_admin #studentRegisterPanel table th:nth-child(1),
+#dashboard.role-support_admin #studentRegisterPanel table td:nth-child(1),
+#dashboard.role-support_admin #studentRegisterPanel table th:nth-child(4),
+#dashboard.role-support_admin #studentRegisterPanel table td:nth-child(4),
+#dashboard.role-support_admin #studentRegisterPanel table th:nth-child(5),
+#dashboard.role-support_admin #studentRegisterPanel table td:nth-child(5),
+#dashboard.role-support_admin #studentRegisterPanel table th:nth-child(6),
+#dashboard.role-support_admin #studentRegisterPanel table td:nth-child(6),
+#dashboard.role-support_admin #studentRegisterPanel table th:nth-child(11),
+#dashboard.role-support_admin #studentRegisterPanel table td:nth-child(11){display:none!important}
+#dashboard.role-academic_admin #financePanel,
+#dashboard.role-academic_admin #adminManagement,
+#dashboard.role-support_admin #financePanel,
+#dashboard.role-support_admin #adminManagement{display:none!important}
