@@ -734,7 +734,7 @@ async function handleAdminAuth(request,env,origin,json){
 
 async function handleAdminDashboard(request,env,origin,json){
  if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
- const auth=await requireAdmin(request,env);if(auth.error)return json({error:auth.error},auth.status,origin);
+ const auth=await requireAdmin(request,env,["super_admin","finance_admin","academic_admin","support_admin"]);if(auth.error)return json({error:auth.error},auth.status,origin);
  const url=new URL(request.url),raw=Number(url.searchParams.get("days")||30);
  const days=[7,30,90,365,0].includes(raw)?raw:30,cutoff=days?"-"+days+" days":null;
  const where=cutoff?"WHERE p.created_at >= datetime('now', ?)":"";
