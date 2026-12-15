@@ -1,6 +1,5 @@
 const API_BASE="https://starlink-masters-api.oderajo.workers.dev";
-const COURSE_NAMES=["AI & Web Development","Computer Literacy","Data Analysis Foundations","Excel for Work & Business"];
-const products=[
+let products=[
 {name:"AI & Web Development",type:"Flagship programme",desc:"Build websites, understand modern AI tools and develop practical front-end and web publishing skills.",meta:"Web • AI • Programming",art:"art-ai",symbol:"</>"},
 {name:"Computer Literacy",type:"Digital foundations",desc:"Develop confidence using computers, managing files, working online and completing everyday digital tasks.",meta:"Computer skills • Internet • Safety",art:"art-computer",symbol:"⌘"},
 {name:"Data Analysis Foundations",type:"Professional skills",desc:"Learn to prepare, explore, interpret and communicate data through structured practical exercises.",meta:"Data • Analysis • Visualisation",art:"art-data",symbol:"◒"},
@@ -45,7 +44,25 @@ $("#copyTill").addEventListener("click",async()=>{
 
 const checkoutForm=$("#checkoutForm"),checkoutButton=$("#checkoutButton"),checkoutResult=$("#checkoutResult");
 const requestedCourse=new URLSearchParams(location.search).get("course");
-if(COURSE_NAMES.includes(requestedCourse))$("#course").value=requestedCourse;
+async function loadPublicCourseCatalogue(){
+  try{
+    const response=await fetch(API_BASE+"/api/courses",{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok||!Array.isArray(data.courses))throw new Error("Course catalogue unavailable");
+    const existing=new Map(products.map(item=>[item.name,item]));
+    products=data.courses.map((course,index)=>existing.has(course.course_name)
+      ? {...existing.get(course.course_name),desc:course.description||existing.get(course.course_name).desc}
+      : {name:course.course_name,type:"Academy programme",desc:course.description||"Practical learning designed to build useful skills.",meta:"Practical lessons • Self-paced learning",art:"art-course",symbol:"✦"});
+    renderProducts(search.value);
+    const select=$("#course"),previous=requestedCourse||select.value;
+    select.replaceChildren();
+    const placeholder=make("option");placeholder.value="";placeholder.disabled=true;placeholder.selected=true;placeholder.textContent="Select a learning path";select.append(placeholder);
+    products.forEach(item=>{const option=make("option","",item.name);option.value=item.name;select.append(option)});
+    if(products.some(item=>item.name===previous))select.value=previous;
+    const count=document.querySelector(".course-count");if(count)count.textContent=String(products.length).padStart(2,"0")+" LEARNING PATHS";
+  }catch(error){if(requestedCourse&&products.some(item=>item.name===requestedCourse))$("#course").value=requestedCourse}
+}
+loadPublicCourseCatalogue();
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function showCheckout(message,kind=""){checkoutResult.className="checkout-result"+(kind?" "+kind:"");checkoutResult.textContent=message}
 checkoutForm.addEventListener("submit",async event=>{
