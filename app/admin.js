@@ -16,12 +16,30 @@ async function load(){
   const meData=await meResponse.json(),admin=meData.admin;
   if(!admin||!admin.role||!["super_admin","finance_admin","academic_admin","support_admin","legacy"].includes(admin.role))throw new Error("Administrator role verification returned an unknown role. Dashboard access has been blocked.");
   currentAdmin=admin;
+  const dashboard=$("#dashboard");
+  dashboard.classList.remove("role-super_admin","role-finance_admin","role-academic_admin","role-support_admin");
+  dashboard.classList.add("role-"+admin.role);
   $("#adminIdentity").textContent="Signed in: "+(admin.name||admin.email)+" · "+admin.role.replace(/_/g," ");
   $("#adminManagement").hidden=admin.role!=="super_admin";
   $("#passwordPanel").hidden=admin.role==="legacy";
   $("#financePanel").hidden=!["finance_admin","super_admin"].includes(admin.role);
+  const workspaceTitles={super_admin:"Super Administrator Workspace",finance_admin:"Finance Operations Workspace",academic_admin:"Academic Administration Workspace",support_admin:"Learner Support Workspace",legacy:"Super Administrator Workspace"};
+  $("#workspaceRoleTitle").textContent=workspaceTitles[admin.role]||"Administrator Workspace";
+  if(admin.role==="finance_admin"){
+   $("#studentRegisterPanel").querySelector("h2").textContent="Finance transaction register";
+   $("#studentRegisterPanel").querySelector(".panel-head p").textContent="Payment records are available in the Finance Operations reconciliation report.";
+  }else if(admin.role==="academic_admin"){
+   $("#studentRegisterPanel").querySelector("h2").textContent="Learner registry and academic progress";
+   $("#studentRegisterPanel").querySelector(".panel-head p").textContent="Learner enrolments, lesson completion and certificate records.";
+  }else if(admin.role==="support_admin"){
+   $("#studentRegisterPanel").querySelector("h2").textContent="Learner support register";
+   $("#studentRegisterPanel").querySelector(".panel-head p").textContent="Read-only learner access and progress information for support enquiries.";
+  }
   if(admin.role==="super_admin")await loadAdmins();
   if(["finance_admin","super_admin"].includes(admin.role))await loadFinanceReport();
+  $("#loginPanel").classList.add("hidden");$("#dashboard").classList.remove("hidden");
+  // Finance users receive a dedicated finance workspace and do not fetch the shared academy dashboard.
+  if(admin.role==="finance_admin")return;
   const days=$("#period").value,response=await fetch(API+"/api/admin/dashboard?days="+encodeURIComponent(days),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Dashboard request failed.");
   $("#loginPanel").classList.add("hidden");$("#dashboard").classList.remove("hidden");
