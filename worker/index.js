@@ -335,7 +335,7 @@ async function handleCourseLessons(request, env, origin) {
   const phone = normalizePhone(input.phone);
   const receipt = String(input.receipt || "").trim().toUpperCase();
   const courseName = String(input.courseName || "").trim();
-  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !(await isActiveAcademyCourse(env,courseName))) {
+  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !(await isAcademyCourse(env,courseName))) {
     return json({ error: "Enter valid learner verification details and select an enrolled course." }, 400, origin);
   }
   const enrollment = await verifyLearnerCourse(env, phone, receipt, courseName);
@@ -355,7 +355,7 @@ async function handleLessonProgress(request, env, origin) {
   const courseName = String(input.courseName || "").trim();
   const lessonId = String(input.lessonId || "").trim();
   const completed = input.completed === true;
-  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !(await isActiveAcademyCourse(env,courseName)) || !lessonId) {
+  if (!phone || !/^[A-Z0-9]{8,12}$/.test(receipt) || !(await isAcademyCourse(env,courseName)) || !lessonId) {
     return json({ error: "Invalid learner, course or lesson details." }, 400, origin);
   }
   const enrollment = await verifyLearnerCourse(env, phone, receipt, courseName);
@@ -793,6 +793,10 @@ async function handleAdminDashboard(request,env,origin,json){
 
 async function isActiveAcademyCourse(env, courseName) {
  const row = await env.DB.prepare("SELECT course_id FROM academy_courses WHERE course_name=? AND status='active'").bind(courseName).first();
+ return !!row;
+}
+async function isAcademyCourse(env, courseName) {
+ const row = await env.DB.prepare("SELECT course_id FROM academy_courses WHERE course_name=?").bind(courseName).first();
  return !!row;
 }
 async function handleAdminAcademic(request,env,origin,json) {
