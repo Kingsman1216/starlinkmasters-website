@@ -785,6 +785,56 @@ async function handleAdminDashboard(request,env,origin,json){
  return json({generatedAt:new Date().toISOString(),periodDays:days,role,summary:safeSummary,courses:safeCourses,students:safeStudents},200,origin);
 }
 // Certificate revocation endpoint: admin-authenticated, audited and non-public. Migration replay is safe.
+
+async function handleAdminFinance(request,env,origin,json){
+ if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
+ const auth=await requireAdmin(request,env,["finance_admin","super_admin"]);if(auth.error)return json({error:auth.error},auth.status,origin);
+ const actor=auth.actor,url=new URL(request.url),path=url.pathname;
+ if(path==="/api/admin/finance/report"&&request.method==="GET"){
+  const daysRaw=Number(url.searchParams.get("days")||30),days=[1,7,30,90,365,0].includes(daysRaw)?daysRaw:30;
+  const start=url.searchParams.get("start"),end=url.searchParams.get("end");
+  if((start&&!/^\d{4}-\d{2}-\d{2}$/.test(start))||(end&&!/^\d{4}-\d{2}-\d{2}$/.test(end)))return json({error:"Use valid YYYY-MM-DD report dates."},400,origin);
+  if(start&&end&&start>end)return json({error:"Report start date must be on or before end date."},400,origin);
+  const dateClause=start||end,filter=dateClause?"WHERE date(p.created_at)>=date(?) AND date(p.created_at)<=date(?)":(days?"WHERE p.created_at>=datetime('now', ?)":"");
+  const binds=dateClause?[start||"0001-01-01",end||"9999-12-31"]:(days?["-"+days+" days"]:[]);
+  const summary=await env.DB.prepare("SELECT COUNT(*) AS transactions,COUNT(CASE WHEN status='paid' THEN 1 END) AS paid_transactions,COUNT(CASE WHEN status IN ('failed','request_failed') THEN 1 END) AS failed_transactions,COUNT(CASE WHEN status IN ('pending','initiated','review') THEN 1 END) AS unresolved_transactions,COUNT(CASE WHEN status='paid' AND (mpesa_receipt IS NULL OR TRIM(mpesa_receipt)='') THEN 1 END) AS paid_missing_receipt,COALESCE(SUM(CASE WHEN status='paid' THEN COALESCE(paid_amount,amount) ELSE 0 END),0) AS gross_revenue,COUNT(DISTINCT CASE WHEN status='paid' THEN phone END) AS paid_customers FROM payment_orders p "+filter).bind(...binds).first();
+  const courses=await env.DB.prepare("SELECT course_name,COUNT(CASE WHEN status='paid' THEN 1 END) AS paid_transactions,COALESCE(SUM(CASE WHEN status='paid' THEN COALESCE(paid_amount,amount) ELSE 0 END),0) AS revenue FROM payment_orders p "+filter+" GROUP BY course_name ORDER BY revenue DESC").bind(...binds).all();
+  const transactions=await env.DB.prepare("SELECT p.order_id,p.phone,p.course_name,p.amount,p.paid_amount,p.status,p.mpesa_receipt,p.paid_phone,p.result_code,p.result_desc,p.created_at,p.updated_at,CASE WHEN p.status='paid' AND p.mpesa_receipt IS NOT NULL AND TRIM(p.mpesa_receipt)<>'' AND COALESCE(p.paid_amount,p.amount)=p.amount AND COALESCE(p.paid_phone,p.phone)=p.phone THEN 'matched' WHEN p.status='paid' THEN 'check_receipt_or_amount' WHEN p.status='review' THEN 'manual_review' WHEN p.status IN ('pending','initiated') THEN 'awaiting_callback' WHEN p.status IN ('failed','request_failed') THEN 'failed' ELSE 'unclassified' END AS reconciliation_status,CASE WHEN EXISTS(SELECT 1 FROM course_enrollments e WHERE e.order_id=p.order_id AND e.status='active') THEN 'active' ELSE 'not_active' END AS enrolment_status FROM payment_orders p "+filter+" ORDER BY p.created_at DESC LIMIT 500").bind(...binds).all();
+  const refundRows=await env.DB.prepare("SELECT r.request_id,r.order_id,r.amount,r.reason,r.status,r.requested_by_email,r.reviewed_by_email,r.review_note,r.created_at,r.reviewed_at,p.phone,p.course_name,p.mpesa_receipt FROM finance_refund_requests r JOIN payment_orders p ON p.order_id=r.order_id ORDER BY r.created_at DESC LIMIT 100").all();
+  const audits=await env.DB.prepare("SELECT admin_email,action,target,details,created_at FROM admin_audit_logs WHERE action LIKE 'finance_%' ORDER BY created_at DESC LIMIT 100").all();
+  await adminAudit(env,actor,"finance_report_view",String(days),dateClause?("start="+(start||"")+";end="+(end||"")):"");
+  return json({generatedAt:new Date().toISOString(),periodDays:days,start:start||null,end:end||null,summary:summary||{},courses:courses.results||[],transactions:transactions.results||[],refundRequests:refundRows.results||[],audit:audits.results||[]},200,origin);
+ }
+ if(path==="/api/admin/finance/refund-requests"&&request.method==="POST"){
+  let b;try{b=await request.json()}catch{return json({error:"Invalid request body."},400,origin)}
+  const orderId=String(b.orderId||"").trim(),reason=String(b.reason||"").trim().replace(/\s+/g," ");
+  if(!orderId||reason.length<10||reason.length>500)return json({error:"Provide an order ID and a reason of 10–500 characters."},400,origin);
+  const order=await env.DB.prepare("SELECT order_id,amount,paid_amount,status,mpesa_receipt FROM payment_orders WHERE order_id=?").bind(orderId).first();
+  if(!order)return json({error:"Payment order not found."},404,origin);
+  if(order.status!=="paid"||!order.mpesa_receipt)return json({error:"Only verified payments with an M-Pesa receipt can have a refund request."},409,origin);
+  const existing=await env.DB.prepare("SELECT request_id FROM finance_refund_requests WHERE order_id=? AND status IN ('requested','approved')").bind(orderId).first();
+  if(existing)return json({error:"An open or approved refund request already exists for this payment."},409,origin);
+  const id=crypto.randomUUID(),amount=Number(order.paid_amount??order.amount);
+  await env.DB.prepare("INSERT INTO finance_refund_requests (request_id,order_id,amount,reason,status,requested_by_admin_id,requested_by_email,created_at) VALUES (?,?,?,?, 'requested',?,?,CURRENT_TIMESTAMP)").bind(id,orderId,amount,reason,actor.admin_id||actor.id,actor.email).run();
+  await adminAudit(env,actor,"finance_refund_requested",id,"order="+orderId+"; amount="+amount);
+  return json({success:true,requestId:id,status:"requested",message:"Refund request recorded for Super Administrator review. No money has been transferred."},201,origin);
+ }
+ const match=path.match(/^\/api\/admin\/finance\/refund-requests\/([a-f0-9-]+)$/i);
+ if(match&&request.method==="PATCH"){
+  if(actor.role!=="super_admin")return json({error:"Only the Super Administrator can approve or reject refund requests."},403,origin);
+  let b;try{b=await request.json()}catch{return json({error:"Invalid request body."},400,origin)}
+  const decision=String(b.decision||"").toLowerCase(),reviewNote=String(b.reviewNote||"").trim().replace(/\s+/g," ");
+  if(!["approved","rejected"].includes(decision)||reviewNote.length<5||reviewNote.length>500)return json({error:"Choose approve or reject and provide a review note of 5–500 characters."},400,origin);
+  const row=await env.DB.prepare("SELECT request_id,order_id,status FROM finance_refund_requests WHERE request_id=?").bind(match[1]).first();
+  if(!row)return json({error:"Refund request not found."},404,origin);
+  if(row.status!=="requested")return json({error:"This refund request has already been reviewed."},409,origin);
+  await env.DB.prepare("UPDATE finance_refund_requests SET status=?,review_note=?,reviewed_by_admin_id=?,reviewed_by_email=?,reviewed_at=CURRENT_TIMESTAMP WHERE request_id=? AND status='requested'").bind(decision,reviewNote,actor.admin_id||actor.id,actor.email,match[1]).run();
+  await adminAudit(env,actor,"finance_refund_"+decision,match[1],"order="+row.order_id+"; "+reviewNote);
+  return json({success:true,status:decision,message:"Refund request "+decision+". This records the decision only; it does not initiate a Safaricom refund."},200,origin);
+ }
+ return json({error:"Not found."},404,origin);
+}
+
 async function handleAdminCertificateRevoke(request,env,origin,json){
  if(!env.DB)return json({error:"Academy database is not configured."},503,origin);
  const auth=await requireAdmin(request,env,["super_admin","academic_admin"]);if(auth.error)return json({error:auth.error},auth.status,origin);
@@ -845,7 +895,10 @@ export default {
     if (url.pathname.startsWith("/api/admin/auth/") || url.pathname === "/api/admin/users" || /^\/api\/admin\/users\//.test(url.pathname)) {
       return handleAdminAuth(request, env, origin, json);
     }
-    if (url.pathname === "/api/admin/dashboard" && request.method === "GET") {
+    if (url.pathname.startsWith("/api/admin/finance/")) {
+       return handleAdminFinance(request, env, origin, json);
+     }
+     if (url.pathname === "/api/admin/dashboard" && request.method === "GET") {
       return handleAdminDashboard(request, env, origin, json);
     }
     if (url.pathname === "/api/admin/certificates/revoke" && request.method === "POST") {
