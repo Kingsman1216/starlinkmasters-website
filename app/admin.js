@@ -25,6 +25,9 @@ async function load(){
   $("#financePanel").hidden=!["finance_admin","super_admin"].includes(admin.role);
   const workspaceTitles={super_admin:"Super Administrator Workspace",finance_admin:"Finance Operations Workspace",academic_admin:"Academic Administration Workspace",support_admin:"Learner Support Workspace",legacy:"Super Administrator Workspace"};
   $("#workspaceRoleTitle").textContent=workspaceTitles[admin.role]||"Administrator Workspace";
+  // Reset labels before applying the current role, including when another admin signs in in the same tab.
+  $("#studentRegisterPanel").querySelector("h2").textContent="Student and payment register";
+  $("#studentRegisterPanel").querySelector(".panel-head p").textContent="Latest 250 payment records, including pending and failed transactions.";
   if(admin.role==="finance_admin"){
    $("#studentRegisterPanel").querySelector("h2").textContent="Finance transaction register";
    $("#studentRegisterPanel").querySelector(".panel-head p").textContent="Payment records are available in the Finance Operations reconciliation report.";
