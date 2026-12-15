@@ -747,6 +747,7 @@ async function handleAdminDashboard(request,env,origin,json){
  "(SELECT COUNT(*) FROM learner_access_events le "+(cutoff?"WHERE le.accessed_at >= datetime('now', ?)":"")+") AS learner_logins "+
  "FROM payment_orders p LEFT JOIN course_enrollments e ON e.order_id=p.order_id "+where;
  const summary=await env.DB.prepare(summarySql).bind(...(cutoff?[cutoff,cutoff,cutoff,cutoff]:[])).first();
+ const studentWhere=cutoff?"WHERE (p.created_at >= datetime('now', ?) OR c.certificate_id IS NOT NULL)":"";
  const studentsSql="SELECT p.order_id,p.phone,p.course_name,p.amount,p.paid_amount,p.status AS payment_status,p.mpesa_receipt,"+
  "p.created_at AS payment_date,e.enrollment_id,e.status AS enrollment_status,e.created_at AS enrolled_at,"+
  "COALESCE(lt.total_lessons,0) AS total_lessons,COALESCE(lp.completed_lessons,0) AS completed_lessons,"+
@@ -756,7 +757,7 @@ async function handleAdminDashboard(request,env,origin,json){
  "LEFT JOIN (SELECT course_name,COUNT(*) AS total_lessons FROM course_lessons WHERE status='published' GROUP BY course_name) lt ON lt.course_name=p.course_name "+
  "LEFT JOIN (SELECT lp.enrollment_id,COUNT(*) AS completed_lessons FROM lesson_progress lp INNER JOIN course_lessons l ON l.lesson_id=lp.lesson_id AND l.status='published' WHERE lp.completed_at IS NOT NULL GROUP BY lp.enrollment_id) lp ON lp.enrollment_id=e.enrollment_id "+
  "LEFT JOIN (SELECT enrollment_id,COUNT(*) AS access_count,MAX(accessed_at) AS last_accessed FROM lesson_access_events GROUP BY enrollment_id) la ON la.enrollment_id=e.enrollment_id "+
- "LEFT JOIN course_certificates c ON c.enrollment_id=e.enrollment_id "+where+" ORDER BY p.created_at DESC LIMIT 250";
+ "LEFT JOIN course_certificates c ON c.enrollment_id=e.enrollment_id "+studentWhere+" ORDER BY CASE WHEN c.certificate_id IS NOT NULL THEN 0 ELSE 1 END, p.created_at DESC LIMIT 250";
  const students=await env.DB.prepare(studentsSql).bind(...(cutoff?[cutoff]:[])).all();
  const coursesSql="SELECT p.course_name,COUNT(CASE WHEN p.status='paid' THEN 1 END) AS paid_transactions,"+
  "COUNT(DISTINCT CASE WHEN p.status='paid' THEN p.phone END) AS paid_students,"+
