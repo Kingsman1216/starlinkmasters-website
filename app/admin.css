@@ -53,3 +53,16 @@ a{color:#155da8;font-weight:650}
 #dashboard.role-academic_admin #adminManagement,
 #dashboard.role-support_admin #financePanel,
 #dashboard.role-support_admin #adminManagement{display:none!important}
+
+
+/* Academy course and lesson editor */
+#academicPanel .divider-line{height:1px;background:#e7edf5;margin:22px 0}
+#academicPanel .panel-head select{min-width:260px}
+.lesson-editor{display:grid;gap:10px;max-width:900px;margin-top:16px}
+.lesson-editor label{font-size:10px;font-weight:850;letter-spacing:1px;color:#5c6f87}
+.lesson-editor textarea{font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;min-height:220px}
+.lesson-actions{display:flex;gap:9px;flex-wrap:wrap}
+.lesson-preview{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f8fb;border:1px solid #dfe7f1;border-radius:10px;padding:16px;max-height:420px;overflow:auto;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+#managedCourseRows button,#managedLessonRows button{padding:7px 10px;margin:2px;font-size:11px}
+#dashboard.role-finance_admin #academicPanel,
+#dashboard.role-support_admin #academicPanel{display:none!important}
