@@ -8,6 +8,7 @@ function cell(row,value){const td=document.createElement("td");td.textContent=va
 function pill(row,value){const td=document.createElement("td"),span=document.createElement("span");span.className="pill "+String(value||"").toLowerCase().replace(/[^a-z_]/g,"");span.textContent=value||"—";td.append(span);row.append(td)}
 function date(value){if(!value)return"—";const d=new Date(value.replace(" ","T")+"Z");return Number.isNaN(d.getTime())?value:d.toLocaleString("en-KE",{dateStyle:"medium",timeStyle:"short"})}
 async function load(){
+ let sessionVerified=false;
  const button=$("#refreshButton");button.disabled=true;message("#dashboardMessage","");
  try{
   // Verify the session and role before requesting or rendering any dashboard data.
@@ -16,6 +17,10 @@ async function load(){
   const meData=await meResponse.json(),admin=meData.admin;
   if(!admin||!admin.role||!["super_admin","finance_admin","academic_admin","support_admin","legacy"].includes(admin.role))throw new Error("Administrator role verification returned an unknown role. Dashboard access has been blocked.");
   currentAdmin=admin;
+  sessionVerified=true;
+  // Authentication is valid. Show the workspace before loading optional dashboard datasets,
+  // so a finance/academic/report endpoint failure cannot masquerade as a logout.
+  $("#loginPanel").classList.add("hidden");$("#dashboard").classList.remove("hidden");
   const dashboard=$("#dashboard");
   dashboard.classList.remove("role-super_admin","role-finance_admin","role-academic_admin","role-support_admin");
   dashboard.classList.add("role-"+admin.role);
@@ -62,9 +67,12 @@ async function load(){
   const errorText=e.message||"Unable to load dashboard.";
   message("#dashboardMessage",errorText);
   if($("#loginPanel").classList.contains("hidden")===false)message("#loginMessage",errorText);
-  // Fail closed: never leave a dashboard visible without a verified role.
-  $("#dashboard").classList.add("hidden");$("#loginPanel").classList.remove("hidden");
-  if(/session is invalid|role verification/i.test(errorText)){sessionStorage.removeItem("sma_admin_token");token="";currentAdmin=null;}
+  // Only authentication/role-verification failures should end the session.
+  // A failure in a secondary report endpoint must not send a signed-in admin back to login.
+  if(!sessionVerified){
+   $("#dashboard").classList.add("hidden");$("#loginPanel").classList.remove("hidden");
+   if(/session is invalid|role verification/i.test(errorText)){sessionStorage.removeItem("sma_admin_token");token="";currentAdmin=null;}
+  }
  }finally{button.disabled=false}
 }
 function renderStudents(){
